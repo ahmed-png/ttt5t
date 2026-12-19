@@ -1,0 +1,28 @@
+.account-settings-backdrop { position: fixed; z-index: 65; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 18px; background: rgba(5,12,10,.68); backdrop-filter: blur(9px); animation: fade-in .16s ease both; }
+.account-settings-modal { width: min(100%, 520px); max-height: min(90vh, 790px); overflow-y: auto; padding: 22px; border-color: var(--line-strong); border-radius: 15px; background: color-mix(in srgb, var(--panel-strong) 95%, transparent); box-shadow: 0 25px 100px rgba(0,0,0,.4); animation: modal-in .22s cubic-bezier(.2,.8,.2,1) both; }
+.account-settings-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+.account-settings-title-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid rgba(130,219,183,.15); border-radius: 10px; color: var(--accent); background: rgba(130,219,183,.08); }
+.account-settings-heading > div:nth-child(2) { flex: 1; }
+.account-settings-heading h2 { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.account-settings-heading p { margin: 4px 0 0; color: var(--muted); font-size: 9px; }
+.account-settings-form { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; }
+.account-settings-form h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; color: var(--text); font-size: 10px; font-weight: 600; }
+.account-settings-form h3 svg { color: var(--accent); }
+.account-settings-form > label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 9px; }
+.account-settings-form input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; outline: 0; color: var(--text); background: rgba(255,255,255,.025); font-size: 10px; transition: border-color .2s, box-shadow .2s, background .2s; }
+.account-settings-form input:focus { border-color: rgba(130,219,183,.43); background: rgba(255,255,255,.04); box-shadow: 0 0 0 3px rgba(113,211,169,.07); }
+.account-settings-form input::placeholder { color: var(--muted-2); }
+.account-settings-form small { color: var(--muted-2); font-size: 8px; line-height: 1.7; }
+.password-settings-form { margin-top: 17px; padding-top: 17px; border-top: 1px solid var(--line); }
+.account-save-button { align-self: flex-start; margin-top: 3px; }
+.account-settings-error { display: flex; align-items: flex-start; gap: 7px; padding: 8px 9px; border: 1px solid rgba(234,141,138,.2); border-radius: 7px; color: var(--red); background: rgba(234,141,138,.07); font-size: 9px; line-height: 1.6; }
+.account-settings-error svg { flex: 0 0 14px; margin-top: 1px; }
+
+@media (max-width: 560px) {
+  .account-settings-backdrop { place-items: start center; padding: 10px; }
+  .account-settings-modal { max-height: calc(100vh - 20px); padding: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-settings-modal, .account-settings-backdrop { animation-duration: .01ms; }
+}
