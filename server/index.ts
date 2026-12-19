@@ -67,6 +67,7 @@ const app = createApp(db, {
 if (isProduction) {
   const publicDirectory = resolve(process.cwd(), 'dist')
   app.use(express.static(publicDirectory, { index: false }))
+  app.use('/ttt5t', express.static(publicDirectory, { index: false }))
   app.use((req, res, next) => {
     if (req.method === 'GET' && !req.path.startsWith('/api/')) {
       res.sendFile(resolve(publicDirectory, 'index.html'))

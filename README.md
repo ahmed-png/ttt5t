@@ -47,6 +47,12 @@ npm run lint
 npm run build
 ```
 
+### معاينة GitHub Pages
+
+ينشر سير العمل `.github/workflows/deploy.yml` نسخة للعرض فقط عند تحديث `main`. اختر **GitHub Actions** مصدرًا لـ Pages في إعدادات المستودع. يستخدم البناء `VITE_DEMO_MODE=true` لتجاوز تسجيل الدخول وعرض منتجات وتجار وهميين، دون الاتصال بـ API أو SQLite أو حفظ البيانات. المعاينة منفصلة عن التطبيق الفعلي ولا تدعم إجراء المعاملات.
+
+لتجربتها محليًا، شغّل `VITE_DEMO_MODE=true npm run dev:web` (أو `$env:VITE_DEMO_MODE="true"; npm run dev:web` في PowerShell). مسار الواجهة الأساسي هو `/ttt5t/`، بما في ذلك عند التشغيل المحلي.
+
 لتشغيل نسخة الإنتاج بعد البناء، اضبط `NODE_ENV=production` و`APP_ORIGINS` و`DATABASE_PATH` ثم شغّل:
 
 ```powershell
