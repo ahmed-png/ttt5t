@@ -13,7 +13,7 @@
     "start": "node dist-server/index.js",
     "db:backup": "tsx server/database-maintenance.ts backup",
     "db:restore": "tsx server/database-maintenance.ts restore",
-    "test": "tsx --test server/app.test.ts"
+    "test": "tsx --test server/app.test.ts src/demo/demo.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

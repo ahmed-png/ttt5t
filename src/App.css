@@ -785,3 +785,13 @@ kbd { display: flex; align-items: center; gap: 2px; padding: 2px 5px; border: 1p
   .trader-review-card-heading { align-items: flex-start; flex-wrap: wrap; }
   .trader-review-pending { margin-inline-start: 62px; }
 }
+.demo-workspace-notice {
+  margin-bottom: 16px;
+  padding: 11px 15px;
+  border: 1px solid #aa8a46;
+  border-radius: 9px;
+  color: #2f2511;
+  background: #f7e9bc;
+  font-size: 12px;
+  line-height: 1.7;
+}

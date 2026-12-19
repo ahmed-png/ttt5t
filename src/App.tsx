@@ -40,6 +40,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import AuthGate, { type AuthUser } from './auth/AuthGate'
+import DemoAuthGate from './demo/DemoAuthGate'
+import { getDemoProductMediaUrl } from './demo/commerce'
 import AccountSettings from './features/account/AccountSettings'
 import StaffManagement from './features/staff/StaffManagement'
 import ManufacturingManagement from './features/manufacturing/ManufacturingManagement'
@@ -50,6 +52,12 @@ import WhatsAppSetup from './features/integrations/WhatsAppSetup'
 import { apiRequest, downloadFile } from './lib/api'
 import { useBodyScrollLock } from './lib/useBodyScrollLock'
 import './App.css'
+
+function productMediaUrl(productId: string, mediaId: string): string {
+  return import.meta.env.VITE_DEMO_MODE === 'true'
+    ? getDemoProductMediaUrl(productId, mediaId)
+    : `/api/products/${productId}/media/${mediaId}`
+}
 
 type SectionKey =
   | 'dashboard'
@@ -1163,6 +1171,13 @@ function DashboardApp({
         </header>
 
         <div className="content-area">
+          {import.meta.env.VITE_DEMO_MODE === 'true' && (
+            <div className="demo-workspace-notice" role="status">
+              {isEnglish
+                ? 'Demo mode: data and actions are simulated in this browser and reset when the page is reloaded. Do not enter real credentials or personal data.'
+                : 'وضع تجريبي: البيانات والعمليات وهمية داخل المتصفح وتُعاد عند تحديث الصفحة. لا تُدخل كلمات مرور أو بيانات شخصية حقيقية.'}
+            </div>
+          )}
           <section className="page-heading">
             <div>
               <div className="date-line"><CalendarDays size={14} /> {new Intl.DateTimeFormat(isEnglish ? 'en-IQ' : 'ar-IQ', { dateStyle: 'full' }).format(todayDate)}</div>
@@ -1324,10 +1339,10 @@ function DashboardApp({
                     {selectedProduct.media.map((media) => (
                       <div className="product-media-preview" key={media.id}>
                         {media.kind === 'image' ? (
-                          <img src={`/api/products/${selectedProduct.id}/media/${media.id}`} alt={selectedProduct.name} />
+                          <img src={productMediaUrl(selectedProduct.id, media.id)} alt={selectedProduct.name} />
                         ) : (
                           <video controls preload="metadata" aria-label={isEnglish ? `Video for ${selectedProduct.name}` : `فيديو ${selectedProduct.name}`}>
-                            <source src={`/api/products/${selectedProduct.id}/media/${media.id}`} type={media.contentType} />
+                            <source src={productMediaUrl(selectedProduct.id, media.id)} type={media.contentType} />
                           </video>
                         )}
                         <button type="button" disabled={savingProduct} onClick={() => void handleDeleteProductMedia(media.id)} aria-label={isEnglish ? 'Remove media' : 'حذف الوسيط'}><X size={13} /></button>
@@ -1824,7 +1839,7 @@ function ProductsSection({
             <article className="product-row product-data-row" key={product.id}>
               <div className={`product-thumb product-blue ${product.media[0] ? 'has-media' : ''}`}>
                 {product.media[0]?.kind === 'image'
-                  ? <img src={`/api/products/${product.id}/media/${product.media[0]?.id}`} alt={product.name} />
+                  ? <img src={productMediaUrl(product.id, product.media[0].id)} alt={product.name} />
                   : product.media[0]?.kind === 'video'
                     ? <b className="product-thumb-video" aria-label={english ? 'Product video' : 'فيديو المنتج'}>▶</b>
                     : <>{product.name.trim().slice(0, 1)}<span /></>}
@@ -1980,12 +1995,13 @@ function SectionPlaceholder({
 }
 
 function App() {
+  const Gate = import.meta.env.VITE_DEMO_MODE === 'true' ? DemoAuthGate : AuthGate
   return (
-    <AuthGate>
+    <Gate>
       {({ user, logout, updateUser }) => (
         <DashboardApp user={user} onLogout={logout} onUserUpdated={updateUser} />
       )}
-    </AuthGate>
+    </Gate>
   )
 }
 

@@ -1,0 +1,311 @@
+// Session-local data for the original manager interface. No network or storage is used.
+import { createOrderInvoiceXlsx } from '../../server/invoice'
+
+type Variant = { id: string; color: string; size: string; stock: number }
+type Media = { id: string; kind: 'image' | 'video'; contentType: string; size: number }
+type Product = {
+  id: string; name: string; category: string; description: string; customsDetails: string
+  customsFeePerUnit: number; wholesalePrice: number; minimumOrderQuantity: number
+  variants: Variant[]; media: Media[]; createdAt: string
+}
+type Line = { productName: string; color: string; size: string; customsDetails: string; customsFeePerUnit: number; customsTotal: number; unitPrice: number; quantity: number; lineTotal: number }
+type Payment = { id: string; stage: 'upfront' | 'balance'; amount: number; method: 'cash' | 'bank_transfer' | 'card' | 'other'; reference: string; receivedAt: string }
+type DeliveryStatus = 'pending' | 'preparing' | 'in_transit' | 'arrived_in_iraq' | 'ready_for_pickup' | 'delivered'
+type Order = {
+  id: string; orderNumber: string; traderName: string; companyName: string; traderId: string
+  email: string; businessLocation: string; hasBusinessPhoto: false; requiresTraderReview: boolean
+  status: 'submitted' | 'confirmed' | 'processing' | 'completed' | 'cancelled'
+  deliveryMethod: 'company_pickup' | 'trader_company'; deliveryStatus: DeliveryStatus
+  deliveryAddress: string; carrier: string; trackingNumber: string; deliveryNotes: string
+  shippingCost: number; deferredPercent: number; shippedAt: string | null; readyForPickupAt: string | null
+  arrivedInIraqAt: string | null; deliveredAt: string | null; createdAt: string; payments: Payment[]; items: Line[]
+}
+type Notification = { id: string; kind: 'order'; orderId: string; orderNumber: string; manufacturingRequestId: null; titleAr: string; titleEn: string; messageAr: string; messageEn: string; createdAt: string; readAt: string | null }
+
+let sequence = 0
+const id = (prefix: string) => `demo-${prefix}-${++sequence}`
+const now = () => new Date().toISOString()
+const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString()
+const clone = <T>(value: T): T => structuredClone(value)
+const mediaFiles = new Map<string, { file: Blob; url?: string }>()
+
+const products: Product[] = [
+  { id: 'demo-product-1', name: 'قميص قطني كلاسيكي', category: 'ملابس رجالية', description: 'قميص قطني مناسب للبيع بالجملة', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 500, wholesalePrice: 12500, minimumOrderQuantity: 12, createdAt: day(25), media: [], variants: [{ id: 'demo-variant-1', color: 'أبيض', size: 'M', stock: 180 }, { id: 'demo-variant-2', color: 'أسود', size: 'L', stock: 75 }] },
+  { id: 'demo-product-2', name: 'حقيبة ظهر عملية', category: 'حقائب', description: 'حقيبة يومية متينة', customsDetails: 'رسوم تخليص', customsFeePerUnit: 750, wholesalePrice: 19000, minimumOrderQuantity: 6, createdAt: day(18), media: [], variants: [{ id: 'demo-variant-3', color: 'كحلي', size: 'موحد', stock: 48 }, { id: 'demo-variant-4', color: 'رمادي', size: 'موحد', stock: 8 }] },
+  { id: 'demo-product-3', name: 'طقم مناشف قطنية', category: 'مستلزمات منزلية', description: 'طقم ناعم للاستخدام اليومي', customsDetails: '', customsFeePerUnit: 300, wholesalePrice: 9000, minimumOrderQuantity: 10, createdAt: day(10), media: [], variants: [{ id: 'demo-variant-5', color: 'بيج', size: 'متوسط', stock: 120 }] },
+]
+const line = (p: Product, variant: Variant, quantity: number): Line => ({ productName: p.name, color: variant.color, size: variant.size, customsDetails: p.customsDetails, customsFeePerUnit: p.customsFeePerUnit, customsTotal: p.customsFeePerUnit * quantity, unitPrice: p.wholesalePrice, quantity, lineTotal: p.wholesalePrice * quantity })
+const orders: Order[] = [
+  { id: 'demo-order-1', orderNumber: 'DJ-2026-1001', traderName: 'أحمد علي', companyName: 'شركة الرافدين', traderId: 'demo-trader-1', email: 'ahmed@example.test', businessLocation: 'بغداد', hasBusinessPhoto: false, requiresTraderReview: true, status: 'submitted', deliveryMethod: 'trader_company', deliveryStatus: 'pending', deliveryAddress: 'بغداد، المنصور', carrier: '', trackingNumber: '', deliveryNotes: '', shippingCost: 15000, deferredPercent: 30, shippedAt: null, readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(1), payments: [], items: [line(products[0], products[0].variants[0], 24), line(products[1], products[1].variants[0], 6)] },
+  { id: 'demo-order-2', orderNumber: 'DJ-2026-1002', traderName: 'سارة حسن', companyName: 'أسواق النخيل', traderId: 'demo-trader-2', email: 'sara@example.test', businessLocation: 'البصرة', hasBusinessPhoto: false, requiresTraderReview: false, status: 'submitted', deliveryMethod: 'company_pickup', deliveryStatus: 'pending', deliveryAddress: '', carrier: '', trackingNumber: '', deliveryNotes: '', shippingCost: 0, deferredPercent: 50, shippedAt: null, readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(3), payments: [], items: [line(products[2], products[2].variants[0], 20)] },
+  { id: 'demo-order-3', orderNumber: 'DJ-2026-1003', traderName: 'عمر كريم', companyName: 'متاجر دجلة', traderId: 'demo-trader-3', email: 'omar@example.test', businessLocation: 'أربيل', hasBusinessPhoto: false, requiresTraderReview: false, status: 'processing', deliveryMethod: 'trader_company', deliveryStatus: 'in_transit', deliveryAddress: 'أربيل، شارع تجاري', carrier: 'شركة النقل', trackingNumber: 'DEMO-1432', deliveryNotes: '', shippingCost: 10000, deferredPercent: 30, shippedAt: day(8), readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(12), payments: [{ id: 'demo-payment-1', stage: 'upfront', amount: 163800, method: 'bank_transfer', reference: 'DEMO-001', receivedAt: day(10) }], items: [line(products[0], products[0].variants[1], 18)] },
+]
+const notifications: Notification[] = [{ id: 'demo-notification-1', kind: 'order', orderId: orders[0].id, orderNumber: orders[0].orderNumber, manufacturingRequestId: null, titleAr: 'طلب أول من تاجر جديد', titleEn: 'First order from a new trader', messageAr: `الطلب ${orders[0].orderNumber} بانتظار مراجعة التاجر.`, messageEn: `Order ${orders[0].orderNumber} is awaiting trader review.`, createdAt: day(1), readAt: null }]
+
+function object(input: unknown): Record<string, unknown> {
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input) as unknown } catch { throw new Error('Invalid JSON body') }
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid request body')
+  return input as Record<string, unknown>
+}
+function text(value: unknown, field: string, min: number, max: number, fallback?: string): string {
+  if (value === undefined && fallback !== undefined) return fallback
+  if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) throw new Error(`Invalid ${field}`)
+  return value.trim()
+}
+function integer(value: unknown, field: string, min: number, max: number, fallback?: number): number {
+  if (value === undefined && fallback !== undefined) return fallback
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) throw new Error(`Invalid ${field}`)
+  return value
+}
+function productInput(body: unknown) {
+  let input: Record<string, unknown>
+  let files: FormDataEntryValue[] = []
+  if (typeof FormData !== 'undefined' && body instanceof FormData) {
+    files = body.getAll('media')
+    input = object(body.get('product'))
+  } else input = object(body)
+  return { input, files, fields: {
+    name: text(input.name, 'name', 2, 120), category: text(input.category, 'category', 2, 80),
+    description: text(input.description, 'description', 0, 800, ''), customsDetails: text(input.customsDetails, 'customsDetails', 0, 300, ''),
+    customsFeePerUnit: integer(input.customsFeePerUnit, 'customsFeePerUnit', 0, 1_000_000_000, 0),
+    wholesalePrice: integer(input.wholesalePrice, 'wholesalePrice', 1, 1_000_000_000),
+    minimumOrderQuantity: integer(input.minimumOrderQuantity, 'minimumOrderQuantity', 1, 1_000_000),
+  } }
+}
+function validateMediaLimits(existing: Media[], files: Blob[]): void {
+  const all = [...existing, ...files.map((file) => ({ kind: file.type.startsWith('image/') ? 'image' : 'video', size: file.size }))]
+  if (all.filter(({ kind }) => kind === 'image').length > 3 || all.filter(({ kind }) => kind === 'video').length > 1) throw new Error('Use at most 3 images and 1 video')
+  if (all.reduce((total, item) => total + item.size, 0) > 20 * 1024 * 1024) throw new Error('Product media exceeds 20 MB')
+}
+async function validateFiles(entries: FormDataEntryValue[]): Promise<Blob[]> {
+  if (entries.length > 4) throw new Error('Too many media files')
+  const files = entries.map((entry) => {
+    if (!(entry instanceof Blob) || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'].includes(entry.type)) throw new Error('Unsupported media type')
+    if (entry.size > (entry.type.startsWith('image/') ? 5 : 10) * 1024 * 1024) throw new Error('Media file is too large')
+    return entry
+  })
+  await Promise.all(files.map(async (file) => {
+    const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+    const matches = (offset: number, signature: number[]) => signature.every((byte, index) => bytes[offset + index] === byte)
+    const valid = file.type === 'image/jpeg' ? matches(0, [0xff, 0xd8, 0xff])
+      : file.type === 'image/png' ? matches(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      : file.type === 'image/webp' ? bytes.length >= 12 && matches(0, [0x52, 0x49, 0x46, 0x46]) && matches(8, [0x57, 0x45, 0x42, 0x50])
+      : file.type === 'video/mp4' ? bytes.length >= 12 && matches(4, [0x66, 0x74, 0x79, 0x70])
+      : matches(0, [0x1a, 0x45, 0xdf, 0xa3])
+    if (!valid) throw new Error('Media content does not match its type')
+  }))
+  return files
+}
+function addMedia(product: Product, files: Blob[]): void {
+  validateMediaLimits(product.media, files)
+  for (const file of files) {
+    const media: Media = { id: id('media'), kind: file.type.startsWith('image/') ? 'image' : 'video', contentType: file.type, size: file.size }
+    mediaFiles.set(media.id, { file })
+    product.media.push(media)
+  }
+}
+function variantInput(input: unknown, initialStock: boolean): Variant {
+  const data = object(input)
+  return { id: id('variant'), color: text(data.color, 'color', 1, 60), size: text(data.size, 'size', 1, 60), stock: initialStock ? integer(data.stock, 'stock', 0, 10_000_000, 0) : 0 }
+}
+function ensureUnique(variants: Variant[]) {
+  const keys = variants.map(({ color, size }) => `${color.toLocaleLowerCase()}\0${size.toLocaleLowerCase()}`)
+  if (new Set(keys).size !== keys.length) throw new Error('Duplicate product variant')
+}
+function productById(productId: string) {
+  const product = products.find((item) => item.id === productId)
+  if (!product) throw new Error('Product not found')
+  return product
+}
+function orderById(orderId: string) {
+  const order = orders.find((item) => item.id === orderId)
+  if (!order) throw new Error('Order not found')
+  return order
+}
+function productView(product: Product) { return { ...clone(product), totalStock: product.variants.reduce((sum, item) => sum + item.stock, 0) } }
+function orderView(order: Order) {
+  const subtotal = order.items.reduce((sum, item) => sum + item.lineTotal, 0)
+  const customsAmount = order.items.reduce((sum, item) => sum + item.customsTotal, 0)
+  const totalAmount = subtotal + customsAmount + order.shippingCost
+  const upfrontPercent = 100 - order.deferredPercent
+  const upfrontAmount = Math.round((subtotal + customsAmount) * upfrontPercent / 100)
+  const amountReceived = order.payments.reduce((sum, payment) => sum + payment.amount, 0)
+  const remainingAmount = totalAmount - amountReceived
+  return { ...clone(order), subtotal, customsAmount, totalAmount, upfrontPercent, upfrontAmount,
+    balanceAmount: totalAmount - upfrontAmount, amountReceived, remainingAmount, upfrontPaymentRequired: upfrontAmount > 0,
+    upfrontPaid: order.payments.some(({ stage }) => stage === 'upfront'), balancePaid: order.payments.some(({ stage }) => stage === 'balance'), handoverPaymentComplete: remainingAmount === 0 }
+}
+function notify(order: Order, titleAr: string, titleEn: string) {
+  notifications.unshift({ id: id('notification'), kind: 'order', orderId: order.id, orderNumber: order.orderNumber, manufacturingRequestId: null, titleAr, titleEn, messageAr: `${titleAr}: ${order.orderNumber}`, messageEn: `${titleEn}: ${order.orderNumber}`, createdAt: now(), readAt: null })
+}
+
+export function getCommerceDemoSnapshot() {
+  return { products: products.map(productView), orders: orders.map(orderView) }
+}
+
+export function approveCommerceDemoTrader(traderId: string): void {
+  for (const order of orders) {
+    if (order.traderId === traderId) order.requiresTraderReview = false
+  }
+}
+
+export function getDemoProductMediaUrl(productId: string, mediaId: string): string {
+  const product = productById(productId)
+  const entry = product.media.some((media) => media.id === mediaId) ? mediaFiles.get(mediaId) : undefined
+  if (!entry) throw new Error('Product media not found')
+  entry.url ??= URL.createObjectURL(entry.file)
+  return entry.url
+}
+
+export function getDemoInvoice(orderId: string): Uint8Array {
+  return createOrderInvoiceXlsx(orderView(orderById(orderId)))
+}
+
+export function handleCommerceDemo(path: string, method: string, body: unknown): unknown {
+  const verb = method.toUpperCase()
+  const pathname = path.split('?')[0]
+  if (pathname === '/api/products' && verb === 'GET') return { products: products.map(productView) }
+  if (pathname === '/api/orders' && verb === 'GET') return { orders: orders.map(orderView) }
+  if (pathname === '/api/notifications' && verb === 'GET') return { notifications: clone(notifications.slice(0, 50)) }
+  if (pathname === '/api/products' && verb === 'POST') {
+    const { input, fields, files } = productInput(body)
+    if (!Array.isArray(input.variants) || input.variants.length < 1 || input.variants.length > 100) throw new Error('Invalid variants')
+    const variants = input.variants.map((item) => variantInput(item, true))
+    ensureUnique(variants)
+    const product: Product = { id: id('product'), ...fields, variants, media: [], createdAt: now() }
+    const save = (uploads: Blob[]) => {
+      addMedia(product, uploads)
+      products.unshift(product)
+      return { product: productView(product) }
+    }
+    return files.length ? validateFiles(files).then(save) : save([])
+  }
+  const productMatch = pathname.match(/^\/api\/products\/([^/]+)(?:\/(variants|media)(?:\/([^/]+))?)?$/)
+  if (productMatch) {
+    const [, productId, action, mediaId] = productMatch
+    if (!action && verb === 'PATCH') {
+      const product = productById(productId)
+      const { fields, files } = productInput(body)
+      const save = (uploads: Blob[]) => {
+        addMedia(product, uploads)
+        Object.assign(product, fields)
+        return { product: productView(product) }
+      }
+      return files.length ? validateFiles(files).then(save) : save([])
+    }
+    if (action === 'variants' && !mediaId && verb === 'POST') {
+      const product = productById(productId)
+      const variant = variantInput(body, false)
+      ensureUnique([...product.variants, variant])
+      product.variants.push(variant)
+      return { variantId: variant.id }
+    }
+    if (action === 'media' && mediaId && verb === 'DELETE') {
+      const product = productById(productId)
+      const index = product.media.findIndex((media) => media.id === mediaId)
+      if (index < 0) throw new Error('Product media not found')
+      const entry = mediaFiles.get(mediaId)
+      if (entry?.url) URL.revokeObjectURL(entry.url)
+      mediaFiles.delete(mediaId)
+      product.media.splice(index, 1)
+      return null
+    }
+    throw new Error('Unsupported product action')
+  }
+  if (pathname === '/api/inventory/adjustments' && verb === 'POST') {
+    const data = object(body)
+    const variantId = text(data.variantId, 'variantId', 1, 36)
+    const delta = integer(data.delta, 'delta', -10_000_000, 10_000_000)
+    text(data.reason, 'reason', 2, 160)
+    if (!delta) throw new Error('Stock adjustment must not be zero')
+    const variant = products.flatMap((product) => product.variants).find((item) => item.id === variantId)
+    if (!variant) throw new Error('Product variant not found')
+    const stockBefore = variant.stock
+    const stockAfter = stockBefore + delta
+    if (stockAfter < 0 || !Number.isSafeInteger(stockAfter)) throw new Error('Insufficient stock or stock out of range')
+    variant.stock = stockAfter
+    return { adjustment: { stockBefore, stockAfter } }
+  }
+  const notificationMatch = pathname.match(/^\/api\/notifications\/([^/]+)\/read$/)
+  if (notificationMatch) {
+    if (verb !== 'PATCH') throw new Error('Unsupported notification action')
+    const notification = notifications.find((item) => item.id === notificationMatch[1])
+    if (!notification) throw new Error('Notification not found')
+    notification.readAt ??= now()
+    return null
+  }
+  const orderMatch = pathname.match(/^\/api\/orders\/([^/]+)\/(payments|payment-terms|delivery|arrival|invoice\.xlsx)$/)
+  if (orderMatch) {
+    const [, orderId, action] = orderMatch
+    const order = orderById(orderId)
+    const current = orderView(order)
+    if (action === 'invoice.xlsx' && verb === 'GET') return getDemoInvoice(orderId)
+    if (action === 'payment-terms' && verb === 'PATCH') {
+      const deferredPercent = integer(object(body).deferredPercent, 'deferredPercent', 0, 100)
+      if (order.status === 'cancelled' || order.status === 'completed' || order.deliveryStatus !== 'pending' || order.payments.length) throw new Error('Payment terms are locked')
+      order.deferredPercent = deferredPercent
+      return { updated: true, deferredPercent }
+    }
+    if (action === 'payments' && verb === 'POST') {
+      const data = object(body)
+      const stage = text(data.stage, 'stage', 1, 20)
+      const paymentMethod = text(data.method, 'method', 1, 20, 'cash')
+      const reference = text(data.reference, 'reference', 0, 120, '')
+      if (stage !== 'upfront' && stage !== 'balance') throw new Error('Invalid payment stage')
+      if (paymentMethod !== 'cash' && paymentMethod !== 'bank_transfer' && paymentMethod !== 'card' && paymentMethod !== 'other') throw new Error('Invalid payment method')
+      if (order.status === 'cancelled' || order.status === 'completed') throw new Error('Order is not payable')
+      if (stage === 'upfront' && !['pending', 'preparing'].includes(order.deliveryStatus)) throw new Error('Initial payment is closed')
+      if (stage === 'balance' && order.deliveryStatus !== (order.deliveryMethod === 'company_pickup' ? 'ready_for_pickup' : 'arrived_in_iraq')) throw new Error('Balance is not due yet')
+      if (order.payments.some((payment) => payment.stage === stage)) throw new Error('Payment already recorded')
+      const amount = stage === 'upfront' ? current.upfrontAmount : current.balanceAmount
+      if (amount <= 0) throw new Error('No payment is due')
+      order.payments.push({ id: id('payment'), stage, amount, method: paymentMethod, reference, receivedAt: now() })
+      return { saved: true, orderId }
+    }
+    if (action === 'arrival' && verb === 'POST') {
+      if (order.status === 'cancelled' || order.status === 'completed' || order.deliveryMethod !== 'trader_company' || order.deliveryStatus !== 'in_transit') throw new Error('Order is not in transit')
+      if (current.upfrontPaymentRequired && !current.upfrontPaid) throw new Error('Initial payment is required')
+      order.arrivedInIraqAt = now()
+      order.deliveryStatus = 'arrived_in_iraq'
+      notify(order, 'وصل الطلب إلى العراق', 'Order arrived in Iraq')
+      return { arrived: true, orderId }
+    }
+    if (action === 'delivery' && verb === 'PATCH') {
+      const data = object(body)
+      if (order.status === 'cancelled' || order.status === 'completed' || order.deliveryStatus === 'delivered') throw new Error('Delivery is locked')
+      const allowed = ['status', 'deliveryAddress', 'carrier', 'trackingNumber', 'deliveryNotes', 'shippingCost']
+      if (!allowed.some((key) => data[key] !== undefined)) throw new Error('No delivery details supplied')
+      const deliveryAddress = data.deliveryAddress === undefined ? order.deliveryAddress : text(data.deliveryAddress, 'deliveryAddress', 0, 300)
+      const carrier = data.carrier === undefined ? order.carrier : text(data.carrier, 'carrier', 0, 120)
+      const trackingNumber = data.trackingNumber === undefined ? order.trackingNumber : text(data.trackingNumber, 'trackingNumber', 0, 120)
+      const deliveryNotes = data.deliveryNotes === undefined ? order.deliveryNotes : text(data.deliveryNotes, 'deliveryNotes', 0, 500)
+      const shippingCost = data.shippingCost === undefined ? order.shippingCost : integer(data.shippingCost, 'shippingCost', 0, 1_000_000_000)
+      if (order.deliveryMethod === 'company_pickup' && shippingCost > 0) throw new Error('Pickup cannot have a delivery fee')
+      if (current.balancePaid && shippingCost !== order.shippingCost) throw new Error('Delivery fee is locked')
+      if (!Number.isSafeInteger(current.subtotal + current.customsAmount + shippingCost)) throw new Error('Order total out of range')
+      const status = data.status === undefined ? undefined : text(data.status, 'status', 1, 30)
+      if (status) {
+        const valid = (order.deliveryStatus === 'pending' && status === 'preparing') || (order.deliveryStatus === 'preparing' && ((order.deliveryMethod === 'trader_company' && status === 'in_transit') || (order.deliveryMethod === 'company_pickup' && status === 'ready_for_pickup'))) || (['arrived_in_iraq', 'ready_for_pickup'].includes(order.deliveryStatus) && status === 'delivered')
+        if (!valid) throw new Error('Invalid delivery transition')
+        if ((status === 'in_transit' || status === 'ready_for_pickup') && current.upfrontPaymentRequired && !current.upfrontPaid) throw new Error('Initial payment is required')
+        if (status === 'in_transit' && deliveryAddress.length < 5) throw new Error('Delivery address is required')
+        if (status === 'delivered' && current.remainingAmount + shippingCost - order.shippingCost > 0) throw new Error('Balance payment is required')
+      }
+      Object.assign(order, { deliveryAddress, carrier, trackingNumber, deliveryNotes, shippingCost })
+      if (status === 'preparing' || status === 'in_transit' || status === 'ready_for_pickup' || status === 'delivered') {
+        order.deliveryStatus = status
+        order.status = status === 'delivered' ? 'completed' : 'processing'
+        if (status === 'in_transit') order.shippedAt = now()
+        if (status === 'ready_for_pickup') { order.readyForPickupAt = now(); notify(order, 'الطلب جاهز للاستلام', 'Order ready for pickup') }
+        if (status === 'delivered') order.deliveredAt = now()
+      }
+      return { updated: true, orderId }
+    }
+    throw new Error('Unsupported order action')
+  }
+  // Recognized collections must not accidentally fall through to a network request on unsupported methods.
+  if (['/api/products', '/api/orders', '/api/notifications', '/api/inventory/adjustments'].includes(pathname)) throw new Error('Unsupported commerce action')
+  return undefined
+}

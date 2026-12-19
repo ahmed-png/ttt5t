@@ -1,3 +1,6 @@
+import { demoRequest } from '../demo/api'
+import { getDemoInvoice } from '../demo/commerce'
+
 export type ApiErrorPayload = {
   error?: string
   message?: string
@@ -22,6 +25,9 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
+  if (import.meta.env.VITE_DEMO_MODE === 'true') {
+    return demoRequest(path, init) as T
+  }
   const headers = new Headers(init.headers)
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
   if (init.body && !isFormData && !headers.has('Content-Type')) {
@@ -47,17 +53,27 @@ export async function apiRequest<T>(
 }
 
 export async function downloadFile(path: string, fallbackFilename: string): Promise<void> {
-  const response = await fetch(path, { credentials: 'same-origin' })
-  if (!response.ok) {
-    const payload = response.headers.get('content-type')?.includes('application/json')
-      ? await response.json() as ApiErrorPayload
-      : {}
-    throw new ApiError(response.status, payload)
+  let blob: Blob
+  let filename = fallbackFilename
+  if (import.meta.env.VITE_DEMO_MODE === 'true') {
+    const match = path.match(/^\/api\/orders\/([^/]+)\/invoice\.xlsx$/)
+    if (!match) throw new Error('تنزيل هذا الملف غير متاح في المعاينة التجريبية.')
+    blob = new Blob([new Uint8Array(getDemoInvoice(match[1])).buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+  } else {
+    const response = await fetch(path, { credentials: 'same-origin' })
+    if (!response.ok) {
+      const payload = response.headers.get('content-type')?.includes('application/json')
+        ? await response.json() as ApiErrorPayload
+        : {}
+      throw new ApiError(response.status, payload)
+    }
+    blob = await response.blob()
+    const contentDisposition = response.headers.get('content-disposition') ?? ''
+    filename = contentDisposition.match(/filename="?([^";]+)"?/i)?.[1] ?? fallbackFilename
   }
 
-  const blob = await response.blob()
-  const contentDisposition = response.headers.get('content-disposition') ?? ''
-  const filename = contentDisposition.match(/filename="?([^";]+)"?/i)?.[1] ?? fallbackFilename
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
