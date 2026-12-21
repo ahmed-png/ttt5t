@@ -13,20 +13,18 @@ import {
   LoaderCircle,
   LogOut,
   Minus,
-  Moon,
   PackageSearch,
-  Palette,
   Plus,
   Search,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
-  Sun,
   Trash2,
   Truck,
 } from 'lucide-react'
 import type { TraderProfile } from './AuthGate'
+import DisplayThemePicker, { type AccentTheme } from '../components/DisplayThemePicker'
 import { getDemoBusinessPhotoUrl } from '../demo/commerce'
 import { apiRequest, downloadFile } from '../lib/api'
 import TraderSupport from './TraderSupport'
@@ -171,8 +169,6 @@ type TraderFactory = {
 
 type StoreTab = 'catalog' | 'cart' | 'orders' | 'factories' | 'manufacturing' | 'support'
 type DeliveryMethod = TraderOrder['deliveryMethod']
-type AccentTheme = 'emerald' | 'ocean' | 'violet' | 'amber' | 'rose'
-
 type TraderLandingProps = {
   trader: TraderProfile
   onLogout: () => Promise<void>
@@ -242,8 +238,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
     }
   }
 
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  const changeTheme = (nextTheme: 'dark' | 'light') => {
     setTheme(nextTheme)
     try {
       window.localStorage.setItem('dijla-theme', nextTheme)
@@ -593,23 +588,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
             <button type="button" className="trader-language-toggle" onClick={toggleLanguage} aria-label={english ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'} title={english ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}>
               <Globe2 size={15} /><span>{english ? 'EN' : 'عربي'}</span>
             </button>
-            <label className="trader-accent-picker" title={english ? 'Choose accent color' : 'اختر لون الواجهة'}>
-              <Palette size={15} />
-              <select aria-label={english ? 'Accent color' : 'لون الواجهة'} value={accent} onChange={(event) => {
-                const value = event.currentTarget.value
-                if (value === 'emerald' || value === 'ocean' || value === 'violet' || value === 'amber' || value === 'rose') changeAccent(value)
-              }}>
-                <option value="emerald">{english ? 'Emerald' : 'زمردي'}</option>
-                <option value="ocean">{english ? 'Ocean' : 'بحري'}</option>
-                <option value="violet">{english ? 'Violet' : 'بنفسجي'}</option>
-                <option value="amber">{english ? 'Amber' : 'كهرماني'}</option>
-                <option value="rose">{english ? 'Rose' : 'وردي'}</option>
-              </select>
-            </label>
-            <button type="button" className="trader-theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? (english ? 'Switch to light theme' : 'التبديل إلى الوضع النهاري') : (english ? 'Switch to dark theme' : 'التبديل إلى الوضع الليلي')}>
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-              {theme === 'dark' ? (english ? 'Light' : 'نهاري') : (english ? 'Dark' : 'ليلي')}
-            </button>
+            <DisplayThemePicker language={language} theme={theme} accent={accent} onThemeChange={changeTheme} onAccentChange={changeAccent} />
             <button type="button" className="trader-logout" onClick={() => void onLogout()}>
               <LogOut size={15} />{english ? 'Sign out' : 'تسجيل الخروج'}
             </button>

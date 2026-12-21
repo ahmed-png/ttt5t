@@ -11,66 +11,67 @@
   --muted-2: #687871;
   --line: rgba(208, 228, 218, .085);
   --line-strong: rgba(208, 228, 218, .14);
-  --accent: #82dbb7;
-  --accent-strong: #a0edcd;
+  --accent: #16b982;
+  --accent-strong: #46d9aa;
   --accent-ink: #14392d;
   --green-bg: rgba(83, 190, 143, .13);
   --amber: #e8bc78;
   --violet: #c4a6f2;
   --blue: #8db9e8;
   --red: #ea8d8a;
-  --scrollbar-track: rgba(130, 219, 183, .07);
-  --scrollbar-thumb: rgba(130, 219, 183, .48);
-  --scrollbar-thumb-hover: #82dbb7;
+  --scrollbar-track: color-mix(in srgb, var(--accent) 8%, transparent);
+  --scrollbar-thumb: color-mix(in srgb, var(--accent) 52%, transparent);
+  --scrollbar-thumb-hover: var(--accent-strong);
   --shadow: 0 24px 70px rgba(0, 0, 0, .22);
   display: flex;
   min-height: 100vh;
   color: var(--text);
   background:
-    radial-gradient(ellipse at 68% -12%, rgba(80, 148, 117, .11), transparent 35%),
-    radial-gradient(ellipse at 0% 84%, rgba(67, 125, 103, .055), transparent 29%),
+    radial-gradient(ellipse at 68% -12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 35%),
+    radial-gradient(ellipse at 0% 84%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 29%),
     var(--bg);
   transition: background .35s ease, color .25s ease;
 }
 
 .app-shell.light {
-  --bg: #eef3f0;
-  --sidebar: #f4f7f5;
-  --panel: rgba(255, 255, 255, .76);
-  --panel-strong: #fff;
-  --panel-hover: #f4f8f6;
-  --text: #183229;
-  --muted: #71817a;
-  --muted-2: #84928c;
-  --line: rgba(39, 72, 57, .09);
-  --line-strong: rgba(39, 72, 57, .16);
-  --accent: #398e6b;
-  --accent-strong: #267c5b;
-  --accent-ink: #f0fff8;
-  --green-bg: rgba(67, 157, 115, .12);
+  --bg: #f5f3ed;
+  --sidebar: #fbfaf6;
+  --panel: rgba(255, 253, 248, .83);
+  --panel-strong: #fffdf8;
+  --panel-hover: #f3f0e8;
+  --text: #293244;
+  --muted: #6f7888;
+  --muted-2: #838b99;
+  --line: rgba(49, 59, 78, .1);
+  --line-strong: rgba(49, 59, 78, .17);
+  --accent: #208a64;
+  --accent-strong: #176f50;
+  --accent-ink: #fff;
+  --green-bg: color-mix(in srgb, var(--accent) 11%, transparent);
   --amber: #aa772d;
   --violet: #7658aa;
   --blue: #4779ad;
   --red: #bd5855;
-  --scrollbar-track: rgba(39, 72, 57, .08);
-  --scrollbar-thumb: rgba(57, 142, 107, .55);
-  --scrollbar-thumb-hover: #267c5b;
-  --shadow: 0 20px 60px rgba(36, 68, 51, .08);
+  --scrollbar-track: color-mix(in srgb, var(--accent) 8%, transparent);
+  --scrollbar-thumb: color-mix(in srgb, var(--accent) 52%, transparent);
+  --scrollbar-thumb-hover: var(--accent-strong);
+  --shadow: 0 20px 60px rgba(36, 43, 57, .09);
   background:
-    radial-gradient(ellipse at 70% -14%, rgba(131, 197, 161, .21), transparent 36%),
-    radial-gradient(ellipse at 0% 84%, rgba(148, 193, 169, .12), transparent 30%),
+    radial-gradient(ellipse at 70% -14%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 36%),
+    radial-gradient(ellipse at 0% 84%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 30%),
     var(--bg);
 }
 
-.app-shell[data-accent='ocean'] { --accent: #75c9f2; --accent-strong: #a3e1ff; --accent-ink: #102f3e; --green-bg: rgba(117,201,242,.13); --scrollbar-thumb: rgba(117,201,242,.55); --scrollbar-thumb-hover: #75c9f2; }
-.app-shell[data-accent='violet'] { --accent: #c1a5f5; --accent-strong: #dfd0ff; --accent-ink: #302044; --green-bg: rgba(193,165,245,.13); --scrollbar-thumb: rgba(193,165,245,.55); --scrollbar-thumb-hover: #c1a5f5; }
-.app-shell[data-accent='amber'] { --accent: #f2c16e; --accent-strong: #ffdda0; --accent-ink: #38280e; --green-bg: rgba(242,193,110,.14); --scrollbar-thumb: rgba(242,193,110,.55); --scrollbar-thumb-hover: #f2c16e; }
-.app-shell[data-accent='rose'] { --accent: #f19cb1; --accent-strong: #ffc4d2; --accent-ink: #3a1c26; --green-bg: rgba(241,156,177,.13); --scrollbar-thumb: rgba(241,156,177,.55); --scrollbar-thumb-hover: #f19cb1; }
-.app-shell.light[data-accent='emerald'] { --accent: #398e6b; --accent-strong: #267c5b; --accent-ink: #f0fff8; --green-bg: rgba(67,157,115,.12); }
-.app-shell.light[data-accent='ocean'] { --accent: #3198ca; --accent-strong: #2178a6; --accent-ink: #f8fdff; --green-bg: rgba(49,152,202,.12); --scrollbar-thumb: rgba(49,152,202,.55); --scrollbar-thumb-hover: #2178a6; }
-.app-shell.light[data-accent='violet'] { --accent: #805eb5; --accent-strong: #67479c; --accent-ink: #fffaff; --green-bg: rgba(128,94,181,.12); --scrollbar-thumb: rgba(128,94,181,.55); --scrollbar-thumb-hover: #67479c; }
-.app-shell.light[data-accent='amber'] { --accent: #a96f16; --accent-strong: #87570d; --accent-ink: #fffdf8; --green-bg: rgba(169,111,22,.12); --scrollbar-thumb: rgba(169,111,22,.5); --scrollbar-thumb-hover: #87570d; }
-.app-shell.light[data-accent='rose'] { --accent: #bf5c78; --accent-strong: #a5415d; --accent-ink: #fff9fa; --green-bg: rgba(191,92,120,.12); --scrollbar-thumb: rgba(191,92,120,.5); --scrollbar-thumb-hover: #a5415d; }
+.app-shell[data-accent='emerald'] { --accent: #16b982; --accent-strong: #46d9aa; --accent-ink: #09251b; --green-bg: color-mix(in srgb, var(--accent) 14%, transparent); }
+.app-shell[data-accent='ocean'] { --accent: #4ca9e8; --accent-strong: #78c9ff; --accent-ink: #102738; --green-bg: color-mix(in srgb, var(--accent) 14%, transparent); }
+.app-shell[data-accent='violet'] { --accent: #a581e8; --accent-strong: #c5a6ff; --accent-ink: #281c3d; --green-bg: color-mix(in srgb, var(--accent) 14%, transparent); }
+.app-shell[data-accent='amber'] { --accent: #d2a44f; --accent-strong: #efc977; --accent-ink: #30220d; --green-bg: color-mix(in srgb, var(--accent) 14%, transparent); }
+.app-shell[data-accent='rose'] { --accent: #dc718c; --accent-strong: #f49bb1; --accent-ink: #321923; --green-bg: color-mix(in srgb, var(--accent) 14%, transparent); }
+.app-shell.light[data-accent='emerald'] { --accent: #208a64; --accent-strong: #176f50; --accent-ink: #fff; --green-bg: color-mix(in srgb, var(--accent) 12%, transparent); }
+.app-shell.light[data-accent='ocean'] { --accent: #287db4; --accent-strong: #1e6796; --accent-ink: #fff; --green-bg: color-mix(in srgb, var(--accent) 12%, transparent); }
+.app-shell.light[data-accent='violet'] { --accent: #7252aa; --accent-strong: #5d408f; --accent-ink: #fff; --green-bg: color-mix(in srgb, var(--accent) 12%, transparent); }
+.app-shell.light[data-accent='amber'] { --accent: #986316; --accent-strong: #7c500f; --accent-ink: #fff; --green-bg: color-mix(in srgb, var(--accent) 12%, transparent); }
+.app-shell.light[data-accent='rose'] { --accent: #b54867; --accent-strong: #963751; --accent-ink: #fff; --green-bg: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 .sidebar {
   position: fixed;
@@ -808,4 +809,107 @@ kbd { display: flex; align-items: center; gap: 2px; padding: 2px 5px; border: 1p
   background: #f7e9bc;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.app-shell[data-accent] .sidebar {
+  box-shadow: inset -1px 0 color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.app-shell[data-accent] .nav-item.active {
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 17%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+}
+
+.app-shell[data-accent] .hero-banner {
+  border-color: color-mix(in srgb, var(--accent) 27%, var(--line));
+  background:
+    radial-gradient(ellipse at 78% 45%, color-mix(in srgb, var(--accent) 21%, transparent), transparent 35%),
+    linear-gradient(112deg, color-mix(in srgb, var(--accent) 10%, #172027), color-mix(in srgb, var(--accent) 17%, #18232a));
+}
+
+.app-shell[data-accent] .hero-eyebrow,
+.app-shell[data-accent] .hero-content h2 em,
+.app-shell[data-accent] .hero-link,
+.app-shell[data-accent] .hero-index span,
+.app-shell[data-accent] .floating-chip svg,
+.app-shell[data-accent] .floating-chip b {
+  color: var(--accent-strong);
+}
+
+.app-shell[data-accent] .hero-eyebrow > span,
+.app-shell[data-accent] .hero-index i {
+  background: var(--accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.app-shell[data-accent] .hero-glow {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--accent) 22%, transparent), transparent 67%);
+}
+
+.app-shell[data-accent] .hero-orbit,
+.app-shell[data-accent] .hero-banner::before,
+.app-shell[data-accent] .hero-banner::after {
+  border-color: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.app-shell[data-accent] .button-primary:hover {
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 1px rgba(255,255,255,.45);
+}
+
+.app-shell[data-accent] .button-secondary:hover,
+.app-shell[data-accent] .global-search:focus-within,
+.app-shell[data-accent] .product-pagination button:hover,
+.app-shell[data-accent] .product-pagination button.current-page,
+.app-shell[data-accent] .support-ticket-list-item.selected,
+.app-shell[data-accent] .support-ticket-list-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.app-shell[data-accent] .global-search:focus-within,
+.app-shell[data-accent] .product-modal input:focus,
+.app-shell[data-accent] .product-modal select:focus,
+.app-shell[data-accent] .product-modal textarea:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.app-shell[data-accent] .chart-line {
+  stroke: var(--accent);
+  filter: drop-shadow(0 1px 5px color-mix(in srgb, var(--accent) 20%, transparent));
+}
+
+.app-shell[data-accent] .chart-point {
+  fill: var(--accent-strong);
+  stroke: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.app-shell[data-accent] .mini-bars span,
+.app-shell[data-accent] .stat-card:nth-child(2) .mini-bars span {
+  background: linear-gradient(180deg, var(--accent-strong), color-mix(in srgb, var(--accent) 26%, transparent));
+}
+
+.app-shell.light[data-accent] .hero-banner {
+  background:
+    radial-gradient(ellipse at 78% 45%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 36%),
+    linear-gradient(112deg, color-mix(in srgb, var(--accent) 8%, #fffdf8), color-mix(in srgb, var(--accent) 15%, #eee9dd));
+}
+
+.app-shell.light[data-accent] .hero-content h2 {
+  color: #293244;
+}
+
+.app-shell.light[data-accent] .hero-content p,
+.app-shell.light[data-accent] .hero-eyebrow {
+  color: color-mix(in srgb, var(--accent-strong) 76%, #293244);
+}
+
+.app-shell.light[data-accent] .hero-content h2 em,
+.app-shell.light[data-accent] .hero-link,
+.app-shell.light[data-accent] .hero-index span {
+  color: var(--accent-strong);
+}
+
+.app-shell.light[data-accent] .hero-index,
+.app-shell.light[data-accent] .hero-index i {
+  color: color-mix(in srgb, var(--accent-strong) 62%, #293244);
 }

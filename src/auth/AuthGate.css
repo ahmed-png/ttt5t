@@ -458,3 +458,266 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.trader-shell {
+  --auth-bg: #10131e;
+  --auth-panel: #191f2d;
+  --auth-text: #eef2f8;
+  --auth-muted: #a0a9ba;
+  --auth-line: rgba(207,218,241,.13);
+  --trader-accent: #16b982;
+  --trader-accent-strong: #46d9aa;
+  --trader-accent-ink: #09251b;
+  --trader-accent-soft: color-mix(in srgb, var(--trader-accent) 14%, transparent);
+  color: var(--auth-text);
+  background:
+    radial-gradient(ellipse at 82% 10%, color-mix(in srgb, var(--trader-accent) 16%, transparent), transparent 35%),
+    radial-gradient(ellipse at 4% 90%, color-mix(in srgb, var(--trader-accent) 7%, transparent), transparent 33%),
+    var(--auth-bg);
+}
+
+.trader-shell[data-accent='emerald'] { --trader-accent: #16b982; --trader-accent-strong: #46d9aa; --trader-accent-ink: #09251b; }
+.trader-shell[data-accent='ocean'] { --trader-accent: #4ca9e8; --trader-accent-strong: #78c9ff; --trader-accent-ink: #102738; }
+.trader-shell[data-accent='violet'] { --trader-accent: #a581e8; --trader-accent-strong: #c5a6ff; --trader-accent-ink: #281c3d; }
+.trader-shell[data-accent='amber'] { --trader-accent: #d2a44f; --trader-accent-strong: #efc977; --trader-accent-ink: #30220d; }
+.trader-shell[data-accent='rose'] { --trader-accent: #dc718c; --trader-accent-strong: #f49bb1; --trader-accent-ink: #321923; }
+
+.trader-shell[data-theme='light'] {
+  --auth-bg: #f5f3ed;
+  --auth-panel: #fffdf8;
+  --auth-text: #293244;
+  --auth-muted: #6f7888;
+  --auth-line: rgba(49,59,78,.13);
+  --trader-accent: #208a64;
+  --trader-accent-strong: #176f50;
+  --trader-accent-ink: #fff;
+  --trader-accent-soft: color-mix(in srgb, var(--trader-accent) 11%, transparent);
+  background:
+    radial-gradient(ellipse at 82% 10%, color-mix(in srgb, var(--trader-accent) 12%, transparent), transparent 36%),
+    radial-gradient(ellipse at 4% 90%, color-mix(in srgb, var(--trader-accent) 6%, transparent), transparent 34%),
+    var(--auth-bg);
+}
+
+.trader-shell[data-theme='light'][data-accent='emerald'] { --trader-accent: #208a64; --trader-accent-strong: #176f50; --trader-accent-ink: #fff; }
+.trader-shell[data-theme='light'][data-accent='ocean'] { --trader-accent: #287db4; --trader-accent-strong: #1e6796; --trader-accent-ink: #fff; }
+.trader-shell[data-theme='light'][data-accent='violet'] { --trader-accent: #7252aa; --trader-accent-strong: #5d408f; --trader-accent-ink: #fff; }
+.trader-shell[data-theme='light'][data-accent='amber'] { --trader-accent: #986316; --trader-accent-strong: #7c500f; --trader-accent-ink: #fff; }
+.trader-shell[data-theme='light'][data-accent='rose'] { --trader-accent: #b54867; --trader-accent-strong: #963751; --trader-accent-ink: #fff; }
+
+.trader-shell[data-theme='dark'] .auth-layout {
+  border-color: var(--auth-line);
+  background: color-mix(in srgb, var(--auth-panel) 74%, transparent);
+}
+
+.trader-shell[data-theme='dark'] .auth-story {
+  background:
+    radial-gradient(ellipse at 70% 76%, color-mix(in srgb, var(--trader-accent) 19%, transparent), transparent 43%),
+    linear-gradient(145deg, #202839, #171e2b);
+}
+
+.trader-shell[data-theme='dark'] .auth-form-side { background: rgba(11,15,25,.32); }
+.trader-shell[data-theme='dark'] .auth-form { border-color: var(--auth-line); background: color-mix(in srgb, var(--auth-panel) 84%, transparent); }
+.trader-shell .auth-brand-mark { border-color: color-mix(in srgb, var(--trader-accent) 42%, transparent); color: var(--trader-accent-strong); background: color-mix(in srgb, var(--trader-accent) 15%, transparent); }
+.trader-shell .auth-brand strong em,
+.trader-shell .auth-kicker,
+.trader-shell .auth-kicker svg,
+.trader-shell .auth-story-copy h1 em,
+.trader-shell .auth-form-icon,
+.trader-shell .auth-step,
+.trader-shell .auth-security-note svg,
+.trader-shell .auth-mode-toggle { color: var(--trader-accent-strong); }
+.trader-shell .auth-form-icon { border-color: color-mix(in srgb, var(--trader-accent) 24%, transparent); background: var(--trader-accent-soft); }
+.trader-shell .auth-portal-switch button.selected {
+  border-color: color-mix(in srgb, var(--trader-accent) 38%, transparent);
+  color: var(--trader-accent-strong);
+  background: color-mix(in srgb, var(--trader-accent) 13%, transparent);
+}
+.trader-shell .auth-submit {
+  border-color: color-mix(in srgb, var(--trader-accent) 56%, transparent);
+  color: var(--trader-accent-ink);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--trader-accent) 70%, white), var(--trader-accent));
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--trader-accent) 17%, transparent), inset 0 1px rgba(255,255,255,.45);
+}
+.trader-shell .auth-submit:hover:not(:disabled) { box-shadow: 0 8px 24px color-mix(in srgb, var(--trader-accent) 25%, transparent), inset 0 1px rgba(255,255,255,.45); }
+.trader-shell .auth-field > input:focus,
+.trader-shell .auth-password-wrap:focus-within,
+.trader-shell .trader-product-field select:focus,
+.trader-shell .trader-quantity-input input:focus,
+.trader-shell .trader-factory-option select:focus,
+.trader-shell .trader-factory-quantity input:focus {
+  border-color: color-mix(in srgb, var(--trader-accent) 62%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--trader-accent) 13%, transparent);
+}
+
+.trader-shell .trader-landing {
+  border-color: color-mix(in srgb, var(--trader-accent) 18%, var(--auth-line));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--auth-panel) 94%, var(--trader-accent) 3%), var(--auth-bg));
+  box-shadow: 0 32px 100px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.055);
+}
+
+.trader-shell .trader-landing-header { border-color: var(--auth-line); }
+.trader-shell .trader-welcome h1,
+.trader-shell .trader-catalog-toolbar h2,
+.trader-shell .trader-factory-card > header h3,
+.trader-shell .trader-factory-product-main strong,
+.trader-shell .trader-product-content h3 { color: var(--auth-text); }
+.trader-shell .trader-welcome p,
+.trader-shell .trader-catalog-toolbar p,
+.trader-shell .trader-factory-card > header p,
+.trader-shell .trader-factory-description,
+.trader-shell .trader-factory-product-main span,
+.trader-shell .trader-factory-product-main small,
+.trader-shell .trader-factory-option,
+.trader-shell .trader-factory-quantity,
+.trader-shell .trader-product-description,
+.trader-shell .trader-minimum-note,
+.trader-shell .trader-product-field,
+.trader-shell .trader-quantity-input,
+.trader-shell .trader-business-field { color: var(--auth-muted); }
+.trader-shell .trader-review-banner.approved,
+.trader-shell .trader-next-step { border-color: color-mix(in srgb, var(--trader-accent) 26%, transparent); }
+.trader-shell .trader-review-banner.approved,
+.trader-shell .trader-next-step,
+.trader-shell .trader-sidebar-summary {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--trader-accent) 10%, transparent), color-mix(in srgb, var(--auth-panel) 80%, transparent));
+}
+.trader-shell .trader-review-banner.approved .trader-review-icon,
+.trader-shell .approved .trader-review-status,
+.trader-shell .trader-profile-grid article span svg,
+.trader-shell .trader-next-icon,
+.trader-shell .trader-next-step > svg,
+.trader-shell .trader-store-empty > svg,
+.trader-shell .trader-inline-link,
+.trader-shell .trader-product-category,
+.trader-shell .trader-sidebar-summary > strong,
+.trader-shell .trader-product-price,
+.trader-shell .trader-cart-line-total,
+.trader-shell .trader-minimum-status.is-met { color: var(--trader-accent-strong); }
+.trader-shell .trader-review-banner.approved .trader-review-icon,
+.trader-shell .trader-next-icon { background: var(--trader-accent-soft); }
+.trader-shell .trader-store-message.is-success {
+  border-color: color-mix(in srgb, var(--trader-accent) 30%, transparent);
+  color: var(--trader-accent-strong);
+  background: color-mix(in srgb, var(--trader-accent) 8%, transparent);
+}
+.trader-shell .trader-language-toggle,
+.trader-shell .trader-logout {
+  border-color: var(--auth-line);
+  color: var(--auth-muted);
+  background: color-mix(in srgb, var(--auth-panel) 75%, transparent);
+}
+.trader-shell .trader-language-toggle:hover { border-color: var(--trader-accent); color: var(--trader-accent-strong); }
+.trader-shell .trader-store-sidebar .trader-store-tabs,
+.trader-shell .trader-sidebar-summary,
+.trader-shell .trader-factory-card,
+.trader-shell .trader-factory-product,
+.trader-shell .trader-profile-grid article,
+.trader-shell .trader-order-card,
+.trader-shell .trader-cart-line,
+.trader-shell .trader-manufacturing-card,
+.trader-shell .trader-product-card {
+  border-color: color-mix(in srgb, var(--trader-accent) 11%, var(--auth-line));
+  background-color: color-mix(in srgb, var(--auth-panel) 88%, transparent);
+}
+.trader-shell .trader-product-card:hover { border-color: color-mix(in srgb, var(--trader-accent) 42%, var(--auth-line)); }
+.trader-shell .trader-product-art:not(.has-media) {
+  color: color-mix(in srgb, var(--trader-accent) 76%, white);
+  background:
+    radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--trader-accent) 20%, transparent), transparent 40%),
+    linear-gradient(130deg, color-mix(in srgb, var(--trader-accent) 13%, var(--auth-panel)), color-mix(in srgb, var(--auth-panel) 92%, var(--auth-bg)));
+}
+.trader-shell .trader-product-art:not(.has-media)::before,
+.trader-shell .trader-product-art:not(.has-media)::after { border-color: color-mix(in srgb, var(--trader-accent) 24%, transparent); }
+.trader-shell .trader-add-button,
+.trader-shell .trader-sidebar-summary > button {
+  border-color: color-mix(in srgb, var(--trader-accent) 43%, transparent);
+  color: var(--trader-accent-strong);
+  background: color-mix(in srgb, var(--trader-accent) 13%, transparent);
+}
+.trader-shell .trader-add-button:hover:not(:disabled),
+.trader-shell .trader-sidebar-summary > button:hover:not(:disabled) { background: color-mix(in srgb, var(--trader-accent) 22%, transparent); }
+.trader-shell .trader-store-tabs button.selected,
+.trader-shell .trader-category-filters button.selected,
+.trader-shell .trader-category-filters button:hover {
+  border-color: color-mix(in srgb, var(--trader-accent) 42%, transparent);
+  color: var(--trader-accent-strong);
+  background: color-mix(in srgb, var(--trader-accent) 13%, transparent);
+}
+.trader-shell .trader-store-tabs button.selected b,
+.trader-shell .trader-category-filters button.selected b { color: var(--trader-accent-strong); background: var(--trader-accent-soft); }
+.trader-shell .trader-catalog-search,
+.trader-shell .trader-factory-option select,
+.trader-shell .trader-factory-quantity input,
+.trader-shell .trader-product-field select,
+.trader-shell .trader-quantity-input input,
+.trader-shell .trader-business-field textarea,
+.trader-shell .trader-business-field input {
+  border-color: var(--auth-line);
+  color: var(--auth-text);
+  background: color-mix(in srgb, var(--auth-panel) 92%, transparent);
+}
+.trader-shell .trader-product-field select option,
+.trader-shell .trader-factory-option option { color: var(--auth-text); background: var(--auth-panel); }
+
+.trader-shell[data-theme='light'] .trader-landing {
+  border-color: color-mix(in srgb, var(--trader-accent) 20%, var(--auth-line));
+  background: linear-gradient(145deg, #fffdf8, color-mix(in srgb, var(--trader-accent) 4%, #f5f3ed));
+  box-shadow: 0 28px 80px rgba(36,43,57,.12), inset 0 1px #fff;
+}
+.trader-shell[data-theme='light'] .trader-store-sidebar .trader-store-tabs,
+.trader-shell[data-theme='light'] .trader-sidebar-summary,
+.trader-shell[data-theme='light'] .trader-factory-card,
+.trader-shell[data-theme='light'] .trader-factory-product,
+.trader-shell[data-theme='light'] .trader-profile-grid article,
+.trader-shell[data-theme='light'] .trader-order-card,
+.trader-shell[data-theme='light'] .trader-cart-line,
+.trader-shell[data-theme='light'] .trader-manufacturing-card,
+.trader-shell[data-theme='light'] .trader-product-card { background: #fffdf8; }
+.trader-shell[data-theme='light'] .trader-store-sidebar { background: color-mix(in srgb, var(--trader-accent) 4%, #f5f3ed); }
+.trader-shell[data-theme='light'] .trader-welcome h1,
+.trader-shell[data-theme='light'] .trader-catalog-toolbar h2,
+.trader-shell[data-theme='light'] .trader-factory-card > header h3,
+.trader-shell[data-theme='light'] .trader-factory-product-main strong,
+.trader-shell[data-theme='light'] .trader-product-content h3,
+.trader-shell[data-theme='light'] .trader-cart-item-info strong,
+.trader-shell[data-theme='light'] .trader-order-number strong,
+.trader-shell[data-theme='light'] .trader-order-item,
+.trader-shell[data-theme='light'] .trader-manufacturing-card strong,
+.trader-shell[data-theme='light'] .trader-profile-grid article strong { color: #293244; }
+.trader-shell[data-theme='light'] .trader-welcome p,
+.trader-shell[data-theme='light'] .trader-catalog-toolbar p,
+.trader-shell[data-theme='light'] .trader-factory-card > header p,
+.trader-shell[data-theme='light'] .trader-factory-description,
+.trader-shell[data-theme='light'] .trader-factory-product-main span,
+.trader-shell[data-theme='light'] .trader-factory-product-main small,
+.trader-shell[data-theme='light'] .trader-factory-option,
+.trader-shell[data-theme='light'] .trader-factory-quantity,
+.trader-shell[data-theme='light'] .trader-product-description,
+.trader-shell[data-theme='light'] .trader-minimum-note,
+.trader-shell[data-theme='light'] .trader-product-field,
+.trader-shell[data-theme='light'] .trader-quantity-input,
+.trader-shell[data-theme='light'] .trader-business-field,
+.trader-shell[data-theme='light'] .trader-sidebar-summary > span,
+.trader-shell[data-theme='light'] .trader-sidebar-summary > small { color: #6f7888; }
+.trader-shell[data-theme='light'] .trader-store-tabs button { color: #626d80; }
+.trader-shell[data-theme='light'] .trader-store-tabs button:hover { color: #293244; background: rgba(45,58,78,.05); }
+.trader-shell[data-theme='light'] .trader-catalog-search,
+.trader-shell[data-theme='light'] .trader-factory-option select,
+.trader-shell[data-theme='light'] .trader-factory-quantity input,
+.trader-shell[data-theme='light'] .trader-product-field select,
+.trader-shell[data-theme='light'] .trader-quantity-input input,
+.trader-shell[data-theme='light'] .trader-business-field textarea,
+.trader-shell[data-theme='light'] .trader-business-field input { color: #293244; background: #fffdf8; }
+.trader-shell[data-theme='light'] .trader-catalog-search input { color: #293244; }
+.trader-shell[data-theme='light'] .trader-language-toggle,
+.trader-shell[data-theme='light'] .trader-logout { color: var(--trader-accent-strong); background: #fffdf8; }
+.trader-shell[data-theme='light'] .trader-product-art:not(.has-media) {
+  color: var(--trader-accent-strong);
+  background:
+    radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--trader-accent) 14%, transparent), transparent 40%),
+    linear-gradient(130deg, color-mix(in srgb, var(--trader-accent) 8%, #fffdf8), color-mix(in srgb, var(--trader-accent) 4%, #f0eee7));
+}
+.trader-shell[data-theme='light'] .trader-review-banner strong { color: #293244; }
+.trader-shell[data-theme='light'] .trader-review-banner p { color: #6f7888; }
+.trader-shell[data-theme='light'] .trader-product-art.has-media img,
+.trader-shell[data-theme='light'] .trader-product-art.has-media video { filter: none; }

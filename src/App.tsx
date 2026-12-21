@@ -23,17 +23,14 @@ import {
   Menu,
   MessageCircle,
   MessageSquareText,
-  Moon,
   MoreHorizontal,
   Package,
   PackageSearch,
-  Palette,
   Plus,
   Search,
   Settings2,
   ShieldCheck,
   Sparkles,
-  Sun,
   Truck,
   Users,
   Wallet,
@@ -50,6 +47,7 @@ import TraderManagement from './features/traders/TraderManagement'
 import ReportsManagement from './features/reports/ReportsManagement'
 import SupportManagement from './features/support/SupportManagement'
 import WhatsAppSetup from './features/integrations/WhatsAppSetup'
+import DisplayThemePicker, { type AccentTheme } from './components/DisplayThemePicker'
 import { apiRequest, downloadFile } from './lib/api'
 import { useBodyScrollLock } from './lib/useBodyScrollLock'
 import './App.css'
@@ -72,8 +70,6 @@ type SectionKey =
   | 'reports'
   | 'support'
   | 'whatsapp'
-
-type AccentTheme = 'emerald' | 'ocean' | 'violet' | 'amber' | 'rose'
 
 type ProductVariant = {
   id: string
@@ -652,8 +648,7 @@ function DashboardApp({
     persistPreference('dijla-language', nextLanguage)
   }
 
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  const changeTheme = (nextTheme: 'dark' | 'light') => {
     setTheme(nextTheme)
     persistPreference('dijla-theme', nextTheme)
   }
@@ -1178,22 +1173,7 @@ function DashboardApp({
               <Globe2 size={17} />
               <span>{isEnglish ? 'EN' : 'عربي'}</span>
             </button>
-            <label className="accent-picker" title={isEnglish ? 'Choose accent color' : 'اختر لون الواجهة'}>
-              <Palette size={16} />
-              <select aria-label={isEnglish ? 'Accent color' : 'لون الواجهة'} value={accent} onChange={(event) => {
-                const value = event.currentTarget.value
-                if (value === 'emerald' || value === 'ocean' || value === 'violet' || value === 'amber' || value === 'rose') changeAccent(value)
-              }}>
-                <option value="emerald">{isEnglish ? 'Emerald' : 'زمردي'}</option>
-                <option value="ocean">{isEnglish ? 'Ocean' : 'بحري'}</option>
-                <option value="violet">{isEnglish ? 'Violet' : 'بنفسجي'}</option>
-                <option value="amber">{isEnglish ? 'Amber' : 'كهرماني'}</option>
-                <option value="rose">{isEnglish ? 'Rose' : 'وردي'}</option>
-              </select>
-            </label>
-            <button className="icon-button theme-button" onClick={toggleTheme} aria-label={theme === 'dark' ? (isEnglish ? 'Switch to light theme' : 'التبديل إلى الوضع النهاري') : (isEnglish ? 'Switch to dark theme' : 'التبديل إلى الوضع الليلي')} title={theme === 'dark' ? (isEnglish ? 'Light theme' : 'الوضع النهاري') : (isEnglish ? 'Dark theme' : 'الوضع الليلي')}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
+            <DisplayThemePicker language={language} theme={theme} accent={accent} onThemeChange={changeTheme} onAccentChange={changeAccent} />
             <div className="notification-wrap">
               <button
                 className={`icon-button notification-button ${showNotifications ? 'pressed' : ''}`}
