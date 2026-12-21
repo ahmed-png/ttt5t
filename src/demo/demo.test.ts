@@ -62,7 +62,7 @@ test('demo product media and invoice are generated locally', async () => {
 
 test('demo trader can shop, submit an order, and use manufacturing and support', () => {
   const catalog = demoRequest('/api/trader-auth/catalog') as {
-    products: { id: string; minimumOrderQuantity: number; variants: { id: string; stock: number }[] }[]
+    products: { id: string; minimumOrderQuantity: number; shippingFeePerUnit: number; variants: { id: string; stock: number }[] }[]
   }
   assert.ok(catalog.products.length >= 5)
   const product = catalog.products.find(({ minimumOrderQuantity }) => minimumOrderQuantity > 1)!
@@ -83,10 +83,12 @@ test('demo trader can shop, submit an order, and use manufacturing and support',
   const submitted = demoRequest('/api/trader-auth/orders', {
     method: 'POST',
     body: JSON.stringify({ deliveryMethod: 'trader_company', deliveryAddress: 'بغداد، المنصور، شارع ١٠' }),
-  }) as { order: { id: string; requiresTraderReview: boolean; items: { quantity: number }[] } }
+  }) as { order: { id: string; requiresTraderReview: boolean; subtotal: number; customsAmount: number; productShippingAmount: number; shippingCost: number; totalAmount: number; items: { quantity: number }[] } }
   assert.notEqual(submitted.order.id, 'demo-order-1')
   assert.equal(submitted.order.requiresTraderReview, true)
   assert.equal(submitted.order.items[0].quantity, product.minimumOrderQuantity)
+  assert.equal(submitted.order.productShippingAmount, product.shippingFeePerUnit * product.minimumOrderQuantity)
+  assert.equal(submitted.order.totalAmount, submitted.order.subtotal + submitted.order.customsAmount + submitted.order.productShippingAmount + submitted.order.shippingCost)
   assert.deepEqual((demoRequest('/api/trader-auth/cart') as { items: unknown[] }).items, [])
   const updatedCatalog = demoRequest('/api/trader-auth/catalog') as typeof catalog
   assert.equal(
@@ -143,4 +145,50 @@ test('demo trader can shop, submit an order, and use manufacturing and support',
     body: profile,
   }) as { trader: { businessLocation: string } }
   assert.equal(updatedProfile.trader.businessLocation, 'بغداد، الكرادة')
+})
+
+test('demo managers publish factories and traders can request factory quotes', () => {
+  const created = demoRequest('/api/factories', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'مصنع تجريبي', location: 'بغداد', description: 'مصنع لاختبار كتالوج المصانع.', specialties: 'ملابس', active: true }),
+  }) as { factory: { id: string; name: string; active: boolean } }
+  assert.equal(created.factory.active, true)
+  const { product } = demoRequest('/api/products', {
+    method: 'POST',
+    body: JSON.stringify({
+      factoryId: created.factory.id,
+      name: 'قميص المصنع التجريبي',
+      category: 'ملابس',
+      description: 'قميص قطني مصنع للاختبار.',
+      customsDetails: '',
+      customsFeePerUnit: 0,
+      shippingFeePerUnit: 275,
+      wholesalePrice: 12000,
+      minimumOrderQuantity: 5,
+      variants: [{ color: 'أبيض', size: 'M', stock: 40 }],
+    }),
+  }) as { product: { id: string; factoryId: string; shippingFeePerUnit: number } }
+  assert.equal(product.factoryId, created.factory.id)
+  assert.equal(product.shippingFeePerUnit, 275)
+  const traderFactories = demoRequest('/api/trader-auth/factories') as { factories: { id: string }[] }
+  assert.ok(traderFactories.factories.some(({ id }) => id === created.factory.id))
+  const quote = demoRequest(`/api/trader-auth/factories/${created.factory.id}/quotes`, {
+    method: 'POST',
+    body: JSON.stringify({ productId: product.id, quantity: 5 }),
+  }) as { request: { factoryName: string | null; productName: string; quantity: number; status: string } }
+  assert.equal(quote.request.factoryName, created.factory.name)
+  assert.equal(quote.request.productName, 'قميص المصنع التجريبي')
+  assert.equal(quote.request.quantity, 5)
+  assert.equal(quote.request.status, 'submitted')
+  assert.throws(() => demoRequest(`/api/trader-auth/factories/${created.factory.id}/quotes`, {
+    method: 'POST',
+    body: JSON.stringify({ productId: product.id, quantity: 4 }),
+  }), /Invalid quantity/)
+
+  demoRequest(`/api/factories/${created.factory.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: created.factory.name, location: 'بغداد', description: 'مصنع لاختبار كتالوج المصانع.', specialties: 'ملابس', active: false }),
+  })
+  assert.ok(!(demoRequest('/api/trader-auth/factories') as { factories: { id: string }[] }).factories.some(({ id }) => id === created.factory.id))
+  assert.ok(!(demoRequest('/api/trader-auth/catalog') as { products: { id: string }[] }).products.some(({ id }) => id === product.id))
 })

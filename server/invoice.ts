@@ -44,7 +44,7 @@ function invoiceSheet(order: OrderRecord): string {
     { values: ['عنوان التوصيل / Delivery address', order.deliveryMethod === 'trader_company' ? order.deliveryAddress : ''] },
     { values: ['شركة الشحن / Carrier', order.carrier, null, 'رقم التتبع / Tracking number', order.trackingNumber] },
     { values: [] },
-    { values: ['المنتج / Product', 'الخيار / Variant', 'الكمية / Quantity', 'سعر القطعة / Unit price (IQD)', 'إجمالي البضاعة / Goods total (IQD)', 'تفاصيل التخليص / Customs details', 'تخليص القطعة / Customs per unit (IQD)', 'إجمالي التخليص / Customs total (IQD)'], style: 1 },
+    { values: ['المنتج / Product', 'الخيار / Variant', 'الكمية / Quantity', 'سعر القطعة / Unit price (IQD)', 'إجمالي البضاعة / Goods total (IQD)', 'تفاصيل التخليص / Customs details', 'تخليص القطعة / Customs per unit (IQD)', 'إجمالي التخليص / Customs total (IQD)', 'شحن القطعة / Shipping per unit (IQD)', 'إجمالي الشحن / Shipping total (IQD)'], style: 1 },
     ...order.items.map((item) => ({
       values: [
         item.productName,
@@ -55,11 +55,14 @@ function invoiceSheet(order: OrderRecord): string {
         item.customsDetails,
         item.customsFeePerUnit,
         item.customsTotal,
+        item.shippingFeePerUnit,
+        item.shippingFeePerUnit * item.quantity,
       ],
     })),
     { values: [] },
     { values: ['مجموع البضائع / Merchandise subtotal', null, null, null, order.subtotal], style: 2 },
     { values: ['مجموع التخليص / Customs total', null, null, null, order.customsAmount] },
+    { values: ['شحن المنتجات / Product shipping', null, null, null, order.productShippingAmount] },
     { values: ['أجور التوصيل / Delivery fee', null, null, null, order.shippingCost] },
     { values: ['إجمالي الطلب / Order total', null, null, null, order.totalAmount], style: 2 },
     { values: [`الدفعة الأولى (${order.upfrontPercent}%) / Initial payment`, null, null, null, order.upfrontAmount] },
@@ -96,12 +99,12 @@ function invoiceSheet(order: OrderRecord): string {
   const lastRow = rows.length
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <dimension ref="A1:H${lastRow}"/>
+  <dimension ref="A1:J${lastRow}"/>
   <sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>
-  <cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/><col min="3" max="3" width="16" customWidth="1"/><col min="4" max="5" width="26" customWidth="1"/><col min="6" max="6" width="36" customWidth="1"/><col min="7" max="8" width="27" customWidth="1"/></cols>
+  <cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/><col min="3" max="3" width="16" customWidth="1"/><col min="4" max="5" width="26" customWidth="1"/><col min="6" max="6" width="36" customWidth="1"/><col min="7" max="10" width="27" customWidth="1"/></cols>
   <sheetData>${sheetRows}</sheetData>
-  <autoFilter ref="A9:H${Math.max(9, 9 + order.items.length)}"/>
-  <mergeCells count="1"><mergeCell ref="A1:H1"/></mergeCells>
+  <autoFilter ref="A9:J${Math.max(9, 9 + order.items.length)}"/>
+  <mergeCells count="1"><mergeCell ref="A1:J1"/></mergeCells>
 </worksheet>`
 }
 

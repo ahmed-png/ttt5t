@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, Clock3, Factory, LoaderCircle, PackageSearch, RefreshCw, Sparkles, X } from 'lucide-react'
 import { apiRequest } from '../../lib/api'
+import FactoryManagement from './FactoryManagement'
 
 type Language = 'ar' | 'en'
 type RequestStatus =
@@ -19,6 +20,7 @@ type ManufacturingRequest = {
   requestNumber: string
   traderName: string
   companyName: string
+  factoryName: string | null
   productName: string
   productType: string
   brandMode: 'business_name' | 'private_brand'
@@ -60,6 +62,7 @@ export default function ManufacturingManagement({ language, canManage }: Manufac
   const [quoteEditorId, setQuoteEditorId] = useState('')
   const [quoteDrafts, setQuoteDrafts] = useState<Record<string, QuoteDraft>>({})
   const [error, setError] = useState('')
+  const [workspace, setWorkspace] = useState<'requests' | 'factories'>('requests')
 
   const loadRequests = useCallback(async () => {
     setLoading(true)
@@ -177,8 +180,24 @@ export default function ManufacturingManagement({ language, canManage }: Manufac
     setError('')
   }
 
+  if (workspace === 'factories') {
+    return (
+      <section>
+        <div className="factory-workspace-tabs">
+          <button className="button-secondary compact-button" onClick={() => setWorkspace('requests')}>{english ? 'Quote requests' : 'طلبات عروض الأسعار'}</button>
+          <button className="button-primary compact-button" onClick={() => setWorkspace('factories')}>{english ? 'Ready factories' : 'المصانع الجاهزة'}</button>
+        </div>
+        <FactoryManagement language={language} canManage={canManage} />
+      </section>
+    )
+  }
+
   return (
     <section className="manufacturing-workspace">
+      <div className="factory-workspace-tabs">
+        <button className="button-primary compact-button" onClick={() => setWorkspace('requests')}>{english ? 'Quote requests' : 'طلبات عروض الأسعار'}</button>
+        <button className="button-secondary compact-button" onClick={() => setWorkspace('factories')}>{english ? 'Ready factories' : 'المصانع الجاهزة'}</button>
+      </div>
       <div className="manufacturing-toolbar panel glass-card">
         <div className="manufacturing-intro">
           <span className="manufacturing-icon"><Sparkles size={18} /></span>
@@ -219,7 +238,7 @@ export default function ManufacturingManagement({ language, canManage }: Manufac
                   <div>
                     <span className="manufacturing-request-number">{request.requestNumber}</span>
                     <h3>{request.productName}</h3>
-                    <p>{request.companyName} · {request.traderName}</p>
+                    <p>{request.factoryName ? `${request.factoryName} · ` : ''}{request.companyName} · {request.traderName}</p>
                   </div>
                   <span className={`manufacturing-status status-${request.status}`}>{statusLabel(request.status)}</span>
                 </header>

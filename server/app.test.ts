@@ -1130,6 +1130,95 @@ test('keeps company pickup balances due at handover and includes product customs
   assert.equal(orders.body.orders[0].remainingAmount, 0)
 })
 
+test('publishes ready factories, quotes factory products, and snapshots per-piece shipping in orders', async () => {
+  const app = createTestApp()
+  const managerCookie = await setupAdministrator(app)
+  const createdFactory = await request(app)
+    .post('/api/factories')
+    .set('Cookie', managerCookie)
+    .send({ name: 'مصنع النخبة', location: 'بغداد', description: 'مصنع منتجات جاهزة.', specialties: 'ملابس', active: true })
+    .expect(201)
+  const factoryId = createdFactory.body.factory.id as string
+  const createdProduct = await request(app)
+    .post('/api/products')
+    .set('Cookie', managerCookie)
+    .send({
+      factoryId,
+      name: 'قميص مصنع النخبة',
+      category: 'ملابس',
+      description: 'قميص قطني للتجار.',
+      customsDetails: 'تخليص',
+      customsFeePerUnit: 50,
+      shippingFeePerUnit: 100,
+      wholesalePrice: 1000,
+      minimumOrderQuantity: 2,
+      variants: [{ color: 'أبيض', size: 'M', stock: 10 }],
+    })
+    .expect(201)
+  const productId = createdProduct.body.product.id as string
+  const variantId = createdProduct.body.product.variants[0].id as string
+  const registration = await request(app)
+    .post('/api/trader-auth/register')
+    .field('fullName', 'تاجر المصنع')
+    .field('email', 'factory-trader@dijla.test')
+    .field('phone', '+9647700000000')
+    .field('companyName', 'شركة المصنع')
+    .field('businessLocation', 'بغداد، المنصور')
+    .field('password', 'TraderPassword123!')
+    .attach('businessPhoto', validBusinessPhoto, { filename: 'factory-trader.png', contentType: 'image/png' })
+    .expect(201)
+  const traderCookies = registration.headers['set-cookie']
+  assert.ok(traderCookies)
+  const traderCookie = (Array.isArray(traderCookies) ? traderCookies[0] : traderCookies).split(';')[0]!
+
+  const factories = await request(app).get('/api/trader-auth/factories').set('Cookie', traderCookie).expect(200)
+  assert.ok(factories.body.factories.some((factory: { id: string }) => factory.id === factoryId))
+  const catalog = await request(app).get('/api/trader-auth/catalog').set('Cookie', traderCookie).expect(200)
+  const offering = catalog.body.products.find((product: { id: string }) => product.id === productId)
+  assert.equal(offering.factoryName, 'مصنع النخبة')
+  assert.equal(offering.shippingFeePerUnit, 100)
+
+  await request(app)
+    .post(`/api/trader-auth/factories/${factoryId}/quotes`)
+    .set('Cookie', traderCookie)
+    .send({ productId, quantity: 1 })
+    .expect(400, { error: 'MINIMUM_ORDER_NOT_MET', message: 'الكمية أقل من الحد الأدنى لهذا المنتج.' })
+  const quote = await request(app)
+    .post(`/api/trader-auth/factories/${factoryId}/quotes`)
+    .set('Cookie', traderCookie)
+    .send({ productId, quantity: 2 })
+    .expect(201)
+  assert.equal(quote.body.request.factoryName, 'مصنع النخبة')
+  assert.equal(quote.body.request.productName, 'قميص مصنع النخبة')
+
+  await request(app)
+    .put(`/api/trader-auth/cart/items/${variantId}`)
+    .set('Cookie', traderCookie)
+    .send({ quantity: 2 })
+    .expect(200)
+  const order = await request(app)
+    .post('/api/trader-auth/orders')
+    .set('Cookie', traderCookie)
+    .send({ deliveryMethod: 'company_pickup' })
+    .expect(201)
+  assert.equal(order.body.order.subtotal, 2000)
+  assert.equal(order.body.order.customsAmount, 100)
+  assert.equal(order.body.order.productShippingAmount, 200)
+  assert.equal(order.body.order.totalAmount, 2300)
+  assert.equal(order.body.order.upfrontAmount, 1610)
+  assert.equal(order.body.order.items[0].shippingFeePerUnit, 100)
+
+  await request(app)
+    .patch(`/api/factories/${factoryId}`)
+    .set('Cookie', managerCookie)
+    .send({ name: 'مصنع النخبة', location: 'بغداد', description: 'مصنع منتجات جاهزة.', specialties: 'ملابس', active: false })
+    .expect(200)
+  const hiddenFactories = await request(app).get('/api/trader-auth/factories').set('Cookie', traderCookie).expect(200)
+  assert.ok(!hiddenFactories.body.factories.some((factory: { id: string }) => factory.id === factoryId))
+  const hiddenCatalog = await request(app).get('/api/trader-auth/catalog').set('Cookie', traderCookie).expect(200)
+  assert.ok(!hiddenCatalog.body.products.some((product: { id: string }) => product.id === productId))
+})
+
 test('allows delivery-only staff to view orders and manage delivery without order permissions', async () => {
   const db = createDatabase(':memory:')
   databases.push(db)

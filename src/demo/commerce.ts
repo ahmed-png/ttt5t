@@ -4,11 +4,11 @@ import { createOrderInvoiceXlsx } from '../../server/invoice'
 type Variant = { id: string; color: string; size: string; stock: number }
 type Media = { id: string; kind: 'image' | 'video'; contentType: string; size: number }
 type Product = {
-  id: string; name: string; category: string; description: string; customsDetails: string
-  customsFeePerUnit: number; wholesalePrice: number; minimumOrderQuantity: number
+  id: string; factoryId: string | null; name: string; category: string; description: string; customsDetails: string
+  customsFeePerUnit: number; shippingFeePerUnit: number; wholesalePrice: number; minimumOrderQuantity: number
   variants: Variant[]; media: Media[]; createdAt: string
 }
-type Line = { productName: string; color: string; size: string; customsDetails: string; customsFeePerUnit: number; customsTotal: number; unitPrice: number; quantity: number; lineTotal: number }
+type Line = { productName: string; color: string; size: string; customsDetails: string; customsFeePerUnit: number; shippingFeePerUnit: number; customsTotal: number; unitPrice: number; quantity: number; lineTotal: number }
 type Payment = { id: string; stage: 'upfront' | 'balance'; amount: number; method: 'cash' | 'bank_transfer' | 'card' | 'other'; reference: string; receivedAt: string }
 type DeliveryStatus = 'pending' | 'preparing' | 'in_transit' | 'arrived_in_iraq' | 'ready_for_pickup' | 'delivered'
 type Order = {
@@ -23,11 +23,12 @@ type Order = {
 type Notification = { id: string; kind: 'order'; orderId: string; orderNumber: string; manufacturingRequestId: null; titleAr: string; titleEn: string; messageAr: string; messageEn: string; createdAt: string; readAt: string | null }
 type TraderCartLine = {
   variantId: string; productId: string; productName: string; color: string; size: string
-  unitPrice: number; customsDetails: string; customsFeePerUnit: number
+  unitPrice: number; customsDetails: string; customsFeePerUnit: number; shippingFeePerUnit: number
   minimumOrderQuantity: number; quantity: number; availableStock: number; lineTotal: number
 }
 type TraderManufacturingRequest = {
   id: string; requestNumber: string; traderName: string; companyName: string
+  factoryName: string | null
   productName: string; productType: string; brandMode: 'business_name' | 'private_brand'
   brandName: string; quantity: number; specifications: string; traderNotes: string
   status: 'submitted' | 'reviewing' | 'quoted' | 'accepted' | 'in_production' | 'ready' | 'completed' | 'declined' | 'cancelled'
@@ -48,14 +49,19 @@ const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOSt
 const clone = <T>(value: T): T => structuredClone(value)
 const mediaFiles = new Map<string, { file: Blob; url?: string }>()
 
-const products: Product[] = [
-  { id: 'demo-product-1', name: 'قميص قطني كلاسيكي', category: 'ملابس رجالية', description: 'قميص قطني مناسب للبيع بالجملة', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 500, wholesalePrice: 12500, minimumOrderQuantity: 12, createdAt: day(25), media: [], variants: [{ id: 'demo-variant-1', color: 'أبيض', size: 'M', stock: 180 }, { id: 'demo-variant-2', color: 'أسود', size: 'L', stock: 75 }] },
-  { id: 'demo-product-2', name: 'حقيبة ظهر عملية', category: 'حقائب', description: 'حقيبة يومية متينة', customsDetails: 'رسوم تخليص', customsFeePerUnit: 750, wholesalePrice: 19000, minimumOrderQuantity: 6, createdAt: day(18), media: [], variants: [{ id: 'demo-variant-3', color: 'كحلي', size: 'موحد', stock: 48 }, { id: 'demo-variant-4', color: 'رمادي', size: 'موحد', stock: 8 }] },
-  { id: 'demo-product-3', name: 'طقم مناشف قطنية', category: 'مستلزمات منزلية', description: 'طقم ناعم للاستخدام اليومي', customsDetails: '', customsFeePerUnit: 300, wholesalePrice: 9000, minimumOrderQuantity: 10, createdAt: day(10), media: [], variants: [{ id: 'demo-variant-5', color: 'بيج', size: 'متوسط', stock: 120 }] },
-  { id: 'demo-product-4', name: 'حذاء رياضي يومي', category: 'أحذية', description: 'حذاء خفيف للاستخدام اليومي بخيارات مقاسات متعددة', customsDetails: 'رسوم التخليص لكل زوج', customsFeePerUnit: 1000, wholesalePrice: 24500, minimumOrderQuantity: 8, createdAt: day(6), media: [], variants: [{ id: 'demo-variant-6', color: 'أبيض', size: '42', stock: 32 }, { id: 'demo-variant-7', color: 'أسود', size: '43', stock: 26 }] },
-  { id: 'demo-product-5', name: 'مصباح مكتبي LED', category: 'إلكترونيات', description: 'مصباح مكتبي قابل للتعديل مع منفذ USB', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 1250, wholesalePrice: 16000, minimumOrderQuantity: 4, createdAt: day(2), media: [], variants: [{ id: 'demo-variant-8', color: 'أبيض', size: 'موحد', stock: 54 }, { id: 'demo-variant-9', color: 'أسود', size: 'موحد', stock: 39 }] },
+type DemoFactory = { id: string; name: string; location: string; description: string; specialties: string; active: boolean; createdAt: string }
+const factories: DemoFactory[] = [
+  { id: 'demo-factory-textile', name: 'مصنع دجلة للألبسة', location: 'بغداد', description: 'مصنع جاهز لمنتجات الألبسة بالجملة.', specialties: 'ملابس رجالية، أقمشة', active: true, createdAt: day(20) },
+  { id: 'demo-factory-home', name: 'مصنع النخبة للمنزل', location: 'البصرة', description: 'منتجات منزلية مختارة للتجار.', specialties: 'مناشف، مستلزمات منزلية', active: true, createdAt: day(16) },
 ]
-const line = (p: Product, variant: Variant, quantity: number): Line => ({ productName: p.name, color: variant.color, size: variant.size, customsDetails: p.customsDetails, customsFeePerUnit: p.customsFeePerUnit, customsTotal: p.customsFeePerUnit * quantity, unitPrice: p.wholesalePrice, quantity, lineTotal: p.wholesalePrice * quantity })
+const products: Product[] = [
+  { id: 'demo-product-1', factoryId: 'demo-factory-textile', name: 'قميص قطني كلاسيكي', category: 'ملابس رجالية', description: 'قميص قطني مناسب للبيع بالجملة', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 500, shippingFeePerUnit: 350, wholesalePrice: 12500, minimumOrderQuantity: 12, createdAt: day(25), media: [], variants: [{ id: 'demo-variant-1', color: 'أبيض', size: 'M', stock: 180 }, { id: 'demo-variant-2', color: 'أسود', size: 'L', stock: 75 }] },
+  { id: 'demo-product-2', factoryId: null, name: 'حقيبة ظهر عملية', category: 'حقائب', description: 'حقيبة يومية متينة', customsDetails: 'رسوم تخليص', customsFeePerUnit: 750, shippingFeePerUnit: 0, wholesalePrice: 19000, minimumOrderQuantity: 6, createdAt: day(18), media: [], variants: [{ id: 'demo-variant-3', color: 'كحلي', size: 'موحد', stock: 48 }, { id: 'demo-variant-4', color: 'رمادي', size: 'موحد', stock: 8 }] },
+  { id: 'demo-product-3', factoryId: 'demo-factory-home', name: 'طقم مناشف قطنية', category: 'مستلزمات منزلية', description: 'طقم ناعم للاستخدام اليومي', customsDetails: '', customsFeePerUnit: 300, shippingFeePerUnit: 200, wholesalePrice: 9000, minimumOrderQuantity: 10, createdAt: day(10), media: [], variants: [{ id: 'demo-variant-5', color: 'بيج', size: 'متوسط', stock: 120 }] },
+  { id: 'demo-product-4', factoryId: null, name: 'حذاء رياضي يومي', category: 'أحذية', description: 'حذاء خفيف للاستخدام اليومي بخيارات مقاسات متعددة', customsDetails: 'رسوم التخليص لكل زوج', customsFeePerUnit: 1000, shippingFeePerUnit: 0, wholesalePrice: 24500, minimumOrderQuantity: 8, createdAt: day(6), media: [], variants: [{ id: 'demo-variant-6', color: 'أبيض', size: '42', stock: 32 }, { id: 'demo-variant-7', color: 'أسود', size: '43', stock: 26 }] },
+  { id: 'demo-product-5', factoryId: null, name: 'مصباح مكتبي LED', category: 'إلكترونيات', description: 'مصباح مكتبي قابل للتعديل مع منفذ USB', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 1250, shippingFeePerUnit: 0, wholesalePrice: 16000, minimumOrderQuantity: 4, createdAt: day(2), media: [], variants: [{ id: 'demo-variant-8', color: 'أبيض', size: 'موحد', stock: 54 }, { id: 'demo-variant-9', color: 'أسود', size: 'موحد', stock: 39 }] },
+]
+const line = (p: Product, variant: Variant, quantity: number): Line => ({ productName: p.name, color: variant.color, size: variant.size, customsDetails: p.customsDetails, customsFeePerUnit: p.customsFeePerUnit, shippingFeePerUnit: p.shippingFeePerUnit, customsTotal: p.customsFeePerUnit * quantity, unitPrice: p.wholesalePrice, quantity, lineTotal: p.wholesalePrice * quantity })
 const orders: Order[] = [
   { id: 'demo-order-1', orderNumber: 'DJ-2026-1001', traderName: 'أحمد علي', companyName: 'شركة الرافدين', traderId: 'demo-trader-1', email: 'ahmed@example.test', businessLocation: 'بغداد', hasBusinessPhoto: false, requiresTraderReview: true, status: 'submitted', deliveryMethod: 'trader_company', deliveryStatus: 'pending', deliveryAddress: 'بغداد، المنصور', carrier: '', trackingNumber: '', deliveryNotes: '', shippingCost: 15000, deferredPercent: 30, shippedAt: null, readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(1), payments: [], items: [line(products[0], products[0].variants[0], 24), line(products[1], products[1].variants[0], 6)] },
   { id: 'demo-order-2', orderNumber: 'DJ-2026-1002', traderName: 'سارة حسن', companyName: 'أسواق النخيل', traderId: 'demo-trader-2', email: 'sara@example.test', businessLocation: 'البصرة', hasBusinessPhoto: false, requiresTraderReview: false, status: 'submitted', deliveryMethod: 'company_pickup', deliveryStatus: 'pending', deliveryAddress: '', carrier: '', trackingNumber: '', deliveryNotes: '', shippingCost: 0, deferredPercent: 50, shippedAt: null, readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(3), payments: [], items: [line(products[2], products[2].variants[0], 20)] },
@@ -68,6 +74,7 @@ const traderManufacturingRequests: TraderManufacturingRequest[] = [{
   requestNumber: 'MFG-1004',
   traderName: 'أحمد علي',
   companyName: 'شركة الرافدين',
+  factoryName: 'مصنع دجلة للألبسة',
   productName: 'أكياس تسوق بعلامة الرافدين',
   productType: 'تغليف',
   brandMode: 'private_brand',
@@ -128,10 +135,16 @@ function productInput(body: unknown) {
     files = body.getAll('media')
     input = object(body.get('product'))
   } else input = object(body)
+  const factoryId = input.factoryId === undefined || input.factoryId === null || input.factoryId === ''
+    ? null
+    : text(input.factoryId, 'factoryId', 1, 80)
+  if (factoryId && !factories.some((factory) => factory.id === factoryId)) throw new Error('Factory not found')
   return { input, files, fields: {
+    factoryId,
     name: text(input.name, 'name', 2, 120), category: text(input.category, 'category', 2, 80),
     description: text(input.description, 'description', 0, 800, ''), customsDetails: text(input.customsDetails, 'customsDetails', 0, 300, ''),
     customsFeePerUnit: integer(input.customsFeePerUnit, 'customsFeePerUnit', 0, 1_000_000_000, 0),
+    shippingFeePerUnit: integer(input.shippingFeePerUnit, 'shippingFeePerUnit', 0, 1_000_000_000, 0),
     wholesalePrice: integer(input.wholesalePrice, 'wholesalePrice', 1, 1_000_000_000),
     minimumOrderQuantity: integer(input.minimumOrderQuantity, 'minimumOrderQuantity', 1, 1_000_000),
   } }
@@ -186,16 +199,26 @@ function orderById(orderId: string) {
   if (!order) throw new Error('Order not found')
   return order
 }
-function productView(product: Product) { return { ...clone(product), totalStock: product.variants.reduce((sum, item) => sum + item.stock, 0) } }
+function productView(product: Product) {
+  return {
+    ...clone(product),
+    factoryName: product.factoryId ? factories.find(({ id }) => id === product.factoryId)?.name ?? null : null,
+    totalStock: product.variants.reduce((sum, item) => sum + item.stock, 0),
+  }
+}
+function factoryView(factory: DemoFactory) {
+  return { ...clone(factory), productCount: products.filter(({ factoryId }) => factoryId === factory.id).length }
+}
 function orderView(order: Order) {
   const subtotal = order.items.reduce((sum, item) => sum + item.lineTotal, 0)
   const customsAmount = order.items.reduce((sum, item) => sum + item.customsTotal, 0)
-  const totalAmount = subtotal + customsAmount + order.shippingCost
+  const productShippingAmount = order.items.reduce((sum, item) => sum + item.shippingFeePerUnit * item.quantity, 0)
+  const totalAmount = subtotal + customsAmount + productShippingAmount + order.shippingCost
   const upfrontPercent = 100 - order.deferredPercent
-  const upfrontAmount = Math.round((subtotal + customsAmount) * upfrontPercent / 100)
+  const upfrontAmount = Math.round((subtotal + customsAmount + productShippingAmount) * upfrontPercent / 100)
   const amountReceived = order.payments.reduce((sum, payment) => sum + payment.amount, 0)
   const remainingAmount = totalAmount - amountReceived
-  return { ...clone(order), subtotal, customsAmount, totalAmount, upfrontPercent, upfrontAmount,
+  return { ...clone(order), subtotal, customsAmount, productShippingAmount, totalAmount, upfrontPercent, upfrontAmount,
     balanceAmount: totalAmount - upfrontAmount, amountReceived, remainingAmount, upfrontPaymentRequired: upfrontAmount > 0,
     upfrontPaid: order.payments.some(({ stage }) => stage === 'upfront'), balancePaid: order.payments.some(({ stage }) => stage === 'balance'), handoverPaymentComplete: remainingAmount === 0 }
 }
@@ -205,6 +228,38 @@ function notify(order: Order, titleAr: string, titleEn: string) {
 
 export function getCommerceDemoSnapshot() {
   return { products: products.map(productView), orders: orders.map(orderView) }
+}
+
+export function listCommerceDemoFactories(activeOnly = false) {
+  return factories.filter((factory) => !activeOnly || factory.active).map(factoryView)
+}
+
+export function createCommerceDemoFactory(input: unknown) {
+  const data = object(input)
+  const factory: DemoFactory = {
+    id: id('factory'),
+    name: text(data.name, 'name', 2, 120),
+    location: text(data.location, 'location', 0, 200, ''),
+    description: text(data.description, 'description', 0, 1000, ''),
+    specialties: text(data.specialties, 'specialties', 0, 500, ''),
+    active: data.active === undefined ? true : data.active === true,
+    createdAt: now(),
+  }
+  factories.push(factory)
+  return factoryView(factory)
+}
+
+export function updateCommerceDemoFactory(factoryId: string, input: unknown) {
+  const factory = factories.find(({ id }) => id === factoryId)
+  if (!factory) throw new Error('Factory not found')
+  const data = object(input)
+  factory.name = text(data.name, 'name', 2, 120)
+  factory.location = text(data.location, 'location', 0, 200, '')
+  factory.description = text(data.description, 'description', 0, 1000, '')
+  factory.specialties = text(data.specialties, 'specialties', 0, 500, '')
+  if (typeof data.active !== 'boolean') throw new Error('Invalid active')
+  factory.active = data.active
+  return factoryView(factory)
 }
 
 export function approveCommerceDemoTrader(traderId: string): void {
@@ -251,6 +306,7 @@ function traderManufacturingRequest(body: unknown): TraderManufacturingRequest {
     requestNumber: `MFG-${String(traderManufacturingRequests.length + 1004).padStart(4, '0')}`,
     traderName: 'أحمد علي',
     companyName: 'شركة الرافدين',
+    factoryName: null,
     productName: text(input.productName, 'productName', 2, 120),
     productType: text(input.productType, 'productType', 2, 80),
     brandMode,
@@ -282,7 +338,45 @@ export function handleTraderCommerceDemo(path: string, method: string, body: unk
     return { trader: demoTraderProfile() }
   }
   if (pathname === '/api/trader-auth/catalog' && verb === 'GET') {
-    return { products: products.map(productView) }
+    return { products: products.filter(({ factoryId }) => !factoryId || factories.some((factory) => factory.id === factoryId && factory.active)).map(productView) }
+  }
+  if (pathname === '/api/trader-auth/factories' && verb === 'GET') {
+    return { factories: listCommerceDemoFactories(true) }
+  }
+  const factoryQuoteMatch = pathname.match(/^\/api\/trader-auth\/factories\/([^/]+)\/quotes$/)
+  if (factoryQuoteMatch && verb === 'POST') {
+    const factory = factories.find(({ id: factoryId, active }) => factoryId === factoryQuoteMatch[1] && active)
+    const input = object(body)
+    const productId = text(input.productId, 'productId', 1, 80)
+    const product = products.find(({ id, factoryId }) => id === productId && factoryId === factory?.id)
+    if (!factory || !product) throw new Error('Factory offering not found')
+    const quantity = integer(input.quantity, 'quantity', product.minimumOrderQuantity, 10_000_000)
+    const createdAt = now()
+    const request: TraderManufacturingRequest = {
+      id: id('factory-quote'),
+      requestNumber: `MFG-${String(traderManufacturingRequests.length + 1005).padStart(4, '0')}`,
+      traderName: 'أحمد علي',
+      companyName: 'شركة الرافدين',
+      factoryName: factory.name,
+      productName: product.name,
+      productType: product.category,
+      brandMode: 'business_name',
+      brandName: 'شركة الرافدين',
+      quantity,
+      specifications: product.description || `طلب عرض سعر للمنتج ${product.name}`,
+      traderNotes: '',
+      status: 'submitted',
+      quoteTotal: null,
+      quoteLeadTimeDays: null,
+      quoteNotes: '',
+      quotedAt: null,
+      acceptedAt: null,
+      completedAt: null,
+      createdAt,
+      updatedAt: createdAt,
+    }
+    traderManufacturingRequests.unshift(request)
+    return { request: clone(request) }
   }
   if (pathname === '/api/trader-auth/cart' && verb === 'GET') {
     return { items: traderCartView() }
@@ -309,6 +403,7 @@ export function handleTraderCommerceDemo(path: string, method: string, body: unk
       unitPrice: product.wholesalePrice,
       customsDetails: product.customsDetails,
       customsFeePerUnit: product.customsFeePerUnit,
+      shippingFeePerUnit: product.shippingFeePerUnit,
       minimumOrderQuantity: product.minimumOrderQuantity,
       quantity,
       availableStock: variant.stock,

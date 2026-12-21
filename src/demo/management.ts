@@ -1,5 +1,11 @@
 // Session-only data for the original management screens. No network or storage is used.
-import { approveCommerceDemoTrader, getCommerceDemoSnapshot } from './commerce'
+import {
+  approveCommerceDemoTrader,
+  createCommerceDemoFactory,
+  getCommerceDemoSnapshot,
+  listCommerceDemoFactories,
+  updateCommerceDemoFactory,
+} from './commerce'
 type Permission = { key: string; group: string; labelAr: string; labelEn: string }
 type Role = { id: string; name: string; description: string; isSystem: boolean; permissions: string[]; createdAt: string }
 type Staff = { id: string; fullName: string; email: string; jobTitle: string; status: 'active' | 'suspended'; roleId: string; createdAt: string }
@@ -224,6 +230,15 @@ export function handleManagementDemo(path: string, method: string, body: unknown
     if (trader.reviewStatus !== 'approved') { trader.reviewStatus = 'approved'; trader.reviewedAt = new Date().toISOString() }
     approveCommerceDemoTrader(trader.id)
     return copy({ trader })
+  }
+  if (pathname === '/api/factories') {
+    if (method === 'GET') return copy({ factories: listCommerceDemoFactories() })
+    if (method === 'POST') return copy({ factory: createCommerceDemoFactory(body) })
+    throw new Error('Unsupported factories action')
+  }
+  if ((match = pathname.match(/^\/api\/factories\/([^/]+)$/))) {
+    if (method !== 'PATCH') throw new Error('Unsupported factory action')
+    return copy({ factory: updateCommerceDemoFactory(decodeURIComponent(match[1]), body) })
   }
   if (pathname === '/api/manufacturing/requests') {
     if (method !== 'GET') throw new Error('Unsupported manufacturing action')

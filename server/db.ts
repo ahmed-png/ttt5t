@@ -116,11 +116,14 @@ export type ProductMediaRecord = {
 
 export type ProductRecord = {
   id: string
+  factoryId: string | null
+  factoryName: string | null
   name: string
   category: string
   description: string
   customsDetails: string
   customsFeePerUnit: number
+  shippingFeePerUnit: number
   wholesalePrice: number
   minimumOrderQuantity: number
   totalStock: number
@@ -139,6 +142,7 @@ export type TraderCartLine = {
   unitPrice: number
   customsDetails: string
   customsFeePerUnit: number
+  shippingFeePerUnit: number
   minimumOrderQuantity: number
   quantity: number
   availableStock: number
@@ -163,6 +167,7 @@ export type OrderRecord = {
   trackingNumber: string
   deliveryNotes: string
   shippingCost: number
+  productShippingAmount: number
   customsAmount: number
   subtotal: number
   totalAmount: number
@@ -187,6 +192,7 @@ export type OrderRecord = {
     size: string
     customsDetails: string
     customsFeePerUnit: number
+    shippingFeePerUnit: number
     customsTotal: number
     unitPrice: number
     quantity: number
@@ -234,6 +240,7 @@ export type ManufacturingRequestRecord = {
   traderId: string
   traderName: string
   companyName: string
+  factoryName: string | null
   productName: string
   productType: string
   brandMode: 'business_name' | 'private_brand'
@@ -249,6 +256,18 @@ export type ManufacturingRequestRecord = {
   quotedAt: string | null
   acceptedAt: string | null
   completedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type FactoryRecord = {
+  id: string
+  name: string
+  location: string
+  description: string
+  specialties: string
+  active: boolean
+  productCount: number
   createdAt: string
   updatedAt: string
 }
@@ -401,13 +420,26 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS factories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      location TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      specialties TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS products (
       id TEXT PRIMARY KEY,
+      factory_id TEXT REFERENCES factories(id) ON DELETE SET NULL,
       name TEXT NOT NULL,
       category TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       customs_details TEXT NOT NULL DEFAULT '',
       customs_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (customs_fee_per_unit >= 0),
+      shipping_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (shipping_fee_per_unit >= 0),
       wholesale_price INTEGER NOT NULL CHECK (wholesale_price > 0),
       minimum_order_quantity INTEGER NOT NULL CHECK (minimum_order_quantity > 0),
       created_at TEXT NOT NULL,
@@ -473,6 +505,7 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
       tracking_number TEXT NOT NULL DEFAULT '',
       delivery_notes TEXT NOT NULL DEFAULT '',
       shipping_cost INTEGER NOT NULL DEFAULT 0 CHECK (shipping_cost >= 0),
+      product_shipping_amount INTEGER NOT NULL DEFAULT 0 CHECK (product_shipping_amount >= 0),
       subtotal INTEGER NOT NULL CHECK (subtotal > 0),
       deferred_percent INTEGER NOT NULL DEFAULT 30 CHECK (deferred_percent BETWEEN 0 AND 100),
       shipped_at TEXT,
@@ -492,6 +525,7 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
       size TEXT NOT NULL,
       customs_details TEXT NOT NULL DEFAULT '',
       customs_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (customs_fee_per_unit >= 0),
+      shipping_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (shipping_fee_per_unit >= 0),
       unit_price INTEGER NOT NULL CHECK (unit_price > 0),
       quantity INTEGER NOT NULL CHECK (quantity > 0),
       line_total INTEGER NOT NULL CHECK (line_total > 0)
@@ -553,6 +587,7 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
       id TEXT PRIMARY KEY,
       request_number TEXT NOT NULL UNIQUE,
       trader_id TEXT NOT NULL REFERENCES trader_accounts(id) ON DELETE CASCADE,
+      factory_id TEXT REFERENCES factories(id) ON DELETE SET NULL,
       trader_name TEXT NOT NULL,
       company_name TEXT NOT NULL,
       product_name TEXT NOT NULL,
@@ -657,13 +692,30 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
     db.exec('ALTER TABLE trader_accounts ADD COLUMN reviewed_by TEXT REFERENCES staff_users(id) ON DELETE SET NULL')
   }
   const productColumns = db.prepare('PRAGMA table_info(products)').all() as { name: string }[]
+  if (!productColumns.some(({ name }) => name === 'factory_id')) {
+    db.exec('ALTER TABLE products ADD COLUMN factory_id TEXT REFERENCES factories(id) ON DELETE SET NULL')
+  }
   if (!productColumns.some(({ name }) => name === 'customs_details')) {
     db.exec("ALTER TABLE products ADD COLUMN customs_details TEXT NOT NULL DEFAULT ''")
   }
   if (!productColumns.some(({ name }) => name === 'customs_fee_per_unit')) {
     db.exec('ALTER TABLE products ADD COLUMN customs_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (customs_fee_per_unit >= 0)')
   }
+  if (!productColumns.some(({ name }) => name === 'shipping_fee_per_unit')) {
+    db.exec('ALTER TABLE products ADD COLUMN shipping_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (shipping_fee_per_unit >= 0)')
+  }
   const orderColumns = db.prepare('PRAGMA table_info(orders)').all() as { name: string }[]
+  if (!orderColumns.some(({ name }) => name === 'product_shipping_amount')) {
+    db.exec('ALTER TABLE orders ADD COLUMN product_shipping_amount INTEGER NOT NULL DEFAULT 0 CHECK (product_shipping_amount >= 0)')
+  }
+  const orderItemColumns = db.prepare('PRAGMA table_info(order_items)').all() as { name: string }[]
+  if (!orderItemColumns.some(({ name }) => name === 'shipping_fee_per_unit')) {
+    db.exec('ALTER TABLE order_items ADD COLUMN shipping_fee_per_unit INTEGER NOT NULL DEFAULT 0 CHECK (shipping_fee_per_unit >= 0)')
+  }
+  const manufacturingColumns = db.prepare('PRAGMA table_info(manufacturing_requests)').all() as { name: string }[]
+  if (!manufacturingColumns.some(({ name }) => name === 'factory_id')) {
+    db.exec('ALTER TABLE manufacturing_requests ADD COLUMN factory_id TEXT REFERENCES factories(id) ON DELETE SET NULL')
+  }
   if (!orderColumns.some(({ name }) => name === 'business_location')) {
     db.exec("ALTER TABLE orders ADD COLUMN business_location TEXT NOT NULL DEFAULT ''")
   }
@@ -700,7 +752,6 @@ export function createDatabase(databasePath = resolve(process.cwd(), 'data', 'di
   if (!orderColumns.some(({ name }) => name === 'delivered_at')) {
     db.exec('ALTER TABLE orders ADD COLUMN delivered_at TEXT')
   }
-  const orderItemColumns = db.prepare('PRAGMA table_info(order_items)').all() as { name: string }[]
   if (!orderItemColumns.some(({ name }) => name === 'customs_details')) {
     db.exec("ALTER TABLE order_items ADD COLUMN customs_details TEXT NOT NULL DEFAULT ''")
   }
@@ -820,16 +871,18 @@ export function writeAudit(
 
 function getManufacturingRequest(db: DatabaseInstance, requestId: string): ManufacturingRequestRecord | undefined {
   return db.prepare(`
-    SELECT id, request_number AS requestNumber, trader_id AS traderId,
-      trader_name AS traderName, company_name AS companyName,
-      product_name AS productName, product_type AS productType,
-      brand_mode AS brandMode, brand_name AS brandName, quantity,
-      specifications, trader_notes AS traderNotes, status,
-      quote_total AS quoteTotal, quote_lead_time_days AS quoteLeadTimeDays,
-      quote_notes AS quoteNotes, staff_notes AS staffNotes,
-      quoted_at AS quotedAt, accepted_at AS acceptedAt, completed_at AS completedAt,
-      created_at AS createdAt, updated_at AS updatedAt
-    FROM manufacturing_requests WHERE id = ?
+    SELECT r.id, r.request_number AS requestNumber, r.trader_id AS traderId,
+      r.trader_name AS traderName, r.company_name AS companyName, f.name AS factoryName,
+      r.product_name AS productName, r.product_type AS productType,
+      r.brand_mode AS brandMode, r.brand_name AS brandName, r.quantity,
+      r.specifications, r.trader_notes AS traderNotes, r.status,
+      r.quote_total AS quoteTotal, r.quote_lead_time_days AS quoteLeadTimeDays,
+      r.quote_notes AS quoteNotes, r.staff_notes AS staffNotes,
+      r.quoted_at AS quotedAt, r.accepted_at AS acceptedAt, r.completed_at AS completedAt,
+      r.created_at AS createdAt, r.updated_at AS updatedAt
+    FROM manufacturing_requests r
+    LEFT JOIN factories f ON f.id = r.factory_id
+    WHERE r.id = ?
   `).get(requestId) as ManufacturingRequestRecord | undefined
 }
 
@@ -839,20 +892,91 @@ function listManufacturingRequests(
   value?: string,
 ): ManufacturingRequestRecord[] {
   return db.prepare(`
-    SELECT id, request_number AS requestNumber, trader_id AS traderId,
-      trader_name AS traderName, company_name AS companyName,
-      product_name AS productName, product_type AS productType,
-      brand_mode AS brandMode, brand_name AS brandName, quantity,
-      specifications, trader_notes AS traderNotes, status,
-      quote_total AS quoteTotal, quote_lead_time_days AS quoteLeadTimeDays,
-      quote_notes AS quoteNotes, staff_notes AS staffNotes,
-      quoted_at AS quotedAt, accepted_at AS acceptedAt, completed_at AS completedAt,
-      created_at AS createdAt, updated_at AS updatedAt
-    FROM manufacturing_requests
+    SELECT r.id, r.request_number AS requestNumber, r.trader_id AS traderId,
+      r.trader_name AS traderName, r.company_name AS companyName, f.name AS factoryName,
+      r.product_name AS productName, r.product_type AS productType,
+      r.brand_mode AS brandMode, r.brand_name AS brandName, r.quantity,
+      r.specifications, r.trader_notes AS traderNotes, r.status,
+      r.quote_total AS quoteTotal, r.quote_lead_time_days AS quoteLeadTimeDays,
+      r.quote_notes AS quoteNotes, r.staff_notes AS staffNotes,
+      r.quoted_at AS quotedAt, r.accepted_at AS acceptedAt, r.completed_at AS completedAt,
+      r.created_at AS createdAt, r.updated_at AS updatedAt
+    FROM manufacturing_requests r
+    LEFT JOIN factories f ON f.id = r.factory_id
     ${whereClause}
-    ORDER BY created_at DESC
+    ORDER BY r.created_at DESC
     LIMIT 200
   `).all(...(value === undefined ? [] : [value])) as ManufacturingRequestRecord[]
+}
+
+export function createFactoryQuoteRequest(
+  db: DatabaseInstance,
+  trader: TraderAccount,
+  factoryId: string,
+  productId: string,
+  quantity: number,
+): ManufacturingRequestRecord {
+  const offering = db.prepare(`
+    SELECT f.id AS factoryId, f.name AS factoryName, f.active,
+      p.name AS productName, p.category, p.description, p.minimum_order_quantity AS minimumOrderQuantity
+    FROM factories f
+    JOIN products p ON p.factory_id = f.id
+    WHERE f.id = ? AND p.id = ?
+  `).get(factoryId, productId) as {
+    factoryId: string
+    factoryName: string
+    active: number
+    productName: string
+    category: string
+    description: string
+    minimumOrderQuantity: number
+  } | undefined
+  if (!offering || !offering.active) throw new Error('FACTORY_OFFERING_NOT_FOUND')
+  if (quantity < offering.minimumOrderQuantity) throw new Error('MINIMUM_ORDER_NOT_MET')
+  const id = randomUUID()
+  const createdAt = new Date().toISOString()
+  const requestNumber = `MFG-${createdAt.slice(2, 10).replaceAll('-', '')}-${id.slice(0, 6).toUpperCase()}`
+  const transaction = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO manufacturing_requests
+        (id, request_number, trader_id, factory_id, trader_name, company_name,
+          product_name, product_type, brand_mode, brand_name, quantity,
+          specifications, trader_notes, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'business_name', ?, ?, ?, '', 'submitted', ?, ?)
+    `).run(
+      id,
+      requestNumber,
+      trader.id,
+      factoryId,
+      trader.fullName,
+      trader.companyName,
+      offering.productName,
+      offering.category,
+      trader.companyName,
+      quantity,
+      `${offering.description}\nالمصنع: ${offering.factoryName}`.trim(),
+      createdAt,
+      createdAt,
+    )
+    writeAudit(db, null, 'manufacturing.factory_quote_requested', 'manufacturing_request', id, {
+      requestNumber,
+      traderId: trader.id,
+      factoryId,
+      productId,
+      quantity,
+    })
+    notifyManufacturingTeam(db, {
+      id,
+      requestNumber,
+      companyName: trader.companyName,
+      productName: offering.productName,
+      quantity,
+    }, createdAt)
+  })
+  transaction.immediate()
+  const request = getManufacturingRequest(db, id)
+  if (!request) throw new Error('MANUFACTURING_REQUEST_NOT_FOUND')
+  return request
 }
 
 export function listAllManufacturingRequests(db: DatabaseInstance): ManufacturingRequestRecord[] {
@@ -1254,7 +1378,7 @@ export function getBusinessReport(db: DatabaseInstance, rangeDays: 7 | 30 | 90):
   const orderRows = db.prepare(`
     SELECT o.id, o.trader_id AS traderId, o.company_name AS companyName,
       o.created_at AS createdAt, o.status,
-      o.subtotal + o.shipping_cost + COALESCE(SUM(i.customs_fee_per_unit * i.quantity), 0) AS total,
+      o.subtotal + o.shipping_cost + COALESCE(SUM((i.customs_fee_per_unit + i.shipping_fee_per_unit) * i.quantity), 0) AS total,
       COALESCE((SELECT SUM(p.amount) FROM order_payments p WHERE p.order_id = o.id), 0) AS received
     FROM orders o
     LEFT JOIN order_items i ON i.order_id = o.id
@@ -1457,14 +1581,67 @@ export function addSupportTicketMessage(
   return ticket
 }
 
-export function listProducts(db: DatabaseInstance): ProductRecord[] {
+export function listFactories(db: DatabaseInstance, activeOnly = false): FactoryRecord[] {
+  return db.prepare(`
+    SELECT f.id, f.name, f.location, f.description, f.specialties,
+      f.active, COUNT(DISTINCT p.id) AS productCount,
+      f.created_at AS createdAt, f.updated_at AS updatedAt
+    FROM factories f
+    LEFT JOIN products p ON p.factory_id = f.id
+    ${activeOnly ? 'WHERE f.active = 1' : ''}
+    GROUP BY f.id
+    ORDER BY f.active DESC, f.name COLLATE NOCASE
+  `).all().map((row) => {
+    const factory = row as Omit<FactoryRecord, 'active'> & { active: number }
+    return { ...factory, active: Boolean(factory.active) }
+  })
+}
+
+export function createFactory(
+  db: DatabaseInstance,
+  actorId: string,
+  input: Pick<FactoryRecord, 'name' | 'location' | 'description' | 'specialties'>,
+): string {
+  const id = randomUUID()
+  const now = new Date().toISOString()
+  db.prepare(`
+    INSERT INTO factories (id, name, location, description, specialties, active, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+  `).run(id, input.name, input.location, input.description, input.specialties, now, now)
+  writeAudit(db, actorId, 'factory.created', 'factory', id, { name: input.name })
+  return id
+}
+
+export function updateFactory(
+  db: DatabaseInstance,
+  actorId: string,
+  factoryId: string,
+  input: Pick<FactoryRecord, 'name' | 'location' | 'description' | 'specialties' | 'active'>,
+): void {
+  const result = db.prepare(`
+    UPDATE factories SET name = ?, location = ?, description = ?, specialties = ?,
+      active = ?, updated_at = ? WHERE id = ?
+  `).run(input.name, input.location, input.description, input.specialties, input.active ? 1 : 0, new Date().toISOString(), factoryId)
+  if (!result.changes) throw new Error('FACTORY_NOT_FOUND')
+  writeAudit(db, actorId, 'factory.updated', 'factory', factoryId, {
+    name: input.name,
+    active: input.active,
+  })
+}
+
+export function listProducts(db: DatabaseInstance, activeFactoriesOnly = false): ProductRecord[] {
   const products = db.prepare(`
-    SELECT id, name, category, description, wholesale_price AS wholesalePrice,
-      customs_details AS customsDetails, customs_fee_per_unit AS customsFeePerUnit,
-      minimum_order_quantity AS minimumOrderQuantity, created_at AS createdAt,
-      updated_at AS updatedAt
-    FROM products ORDER BY created_at DESC
-  `).all() as Omit<ProductRecord, 'variants' | 'totalStock' | 'media'>[]
+    SELECT p.id, p.factory_id AS factoryId, f.name AS factoryName,
+      p.name, p.category, p.description, p.wholesale_price AS wholesalePrice,
+      p.customs_details AS customsDetails, p.customs_fee_per_unit AS customsFeePerUnit,
+      p.shipping_fee_per_unit AS shippingFeePerUnit,
+      p.minimum_order_quantity AS minimumOrderQuantity, p.created_at AS createdAt,
+      p.updated_at AS updatedAt
+    FROM products p
+    LEFT JOIN factories f ON f.id = p.factory_id
+    WHERE (? = 0 OR p.factory_id IS NULL OR f.active = 1)
+    ORDER BY p.created_at DESC
+  `).all(activeFactoriesOnly ? 1 : 0) as Omit<ProductRecord, 'variants' | 'totalStock' | 'media'>[]
   const variants = db.prepare(`
     SELECT id, product_id AS productId, color, size, stock
     FROM product_variants ORDER BY created_at ASC
@@ -1568,8 +1745,10 @@ export function createProduct(
     name: string
     category: string
     description: string
+    factoryId: string | null
     customsDetails: string
     customsFeePerUnit: number
+    shippingFeePerUnit: number
     wholesalePrice: number
     minimumOrderQuantity: number
     variants: { color: string; size: string; stock: number }[]
@@ -1581,16 +1760,19 @@ export function createProduct(
   const transaction = db.transaction(() => {
     db.prepare(`
       INSERT INTO products
-        (id, name, category, description, customs_details, customs_fee_per_unit,
+        (id, factory_id, name, category, description, customs_details, customs_fee_per_unit,
+          shipping_fee_per_unit,
           wholesale_price, minimum_order_quantity, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
+      input.factoryId,
       input.name,
       input.category,
       input.description,
       input.customsDetails,
       input.customsFeePerUnit,
+      input.shippingFeePerUnit,
       input.wholesalePrice,
       input.minimumOrderQuantity,
       now,
@@ -1631,8 +1813,10 @@ export function updateProduct(
     name: string
     category: string
     description: string
+    factoryId: string | null
     customsDetails: string
     customsFeePerUnit: number
+    shippingFeePerUnit: number
     wholesalePrice: number
     minimumOrderQuantity: number
     media?: ProductMediaInput[]
@@ -1640,15 +1824,17 @@ export function updateProduct(
 ): void {
   const transaction = db.transaction(() => {
     const result = db.prepare(`
-      UPDATE products SET name = ?, category = ?, description = ?, customs_details = ?,
-        customs_fee_per_unit = ?, wholesale_price = ?, minimum_order_quantity = ?,
+      UPDATE products SET factory_id = ?, name = ?, category = ?, description = ?, customs_details = ?,
+        customs_fee_per_unit = ?, shipping_fee_per_unit = ?, wholesale_price = ?, minimum_order_quantity = ?,
         updated_at = ? WHERE id = ?
     `).run(
+      input.factoryId,
       input.name,
       input.category,
       input.description,
       input.customsDetails,
       input.customsFeePerUnit,
+      input.shippingFeePerUnit,
       input.wholesalePrice,
       input.minimumOrderQuantity,
       new Date().toISOString(),
@@ -1715,7 +1901,7 @@ export function adjustInventory(
 }
 
 export function listTraderCatalog(db: DatabaseInstance): ProductRecord[] {
-  return listProducts(db)
+  return listProducts(db, true)
 }
 
 export function listTraderCart(db: DatabaseInstance, traderId: string): TraderCartLine[] {
@@ -1723,12 +1909,15 @@ export function listTraderCart(db: DatabaseInstance, traderId: string): TraderCa
     SELECT v.id AS variantId, p.id AS productId, p.name AS productName,
       v.color, v.size, p.wholesale_price AS unitPrice,
       p.customs_details AS customsDetails, p.customs_fee_per_unit AS customsFeePerUnit,
+      p.shipping_fee_per_unit AS shippingFeePerUnit,
       p.minimum_order_quantity AS minimumOrderQuantity, c.quantity,
       v.stock AS availableStock
     FROM trader_cart_items c
     JOIN product_variants v ON v.id = c.variant_id
     JOIN products p ON p.id = v.product_id
+    LEFT JOIN factories f ON f.id = p.factory_id
     WHERE c.trader_id = ?
+      AND (p.factory_id IS NULL OR f.active = 1)
     ORDER BY p.name COLLATE NOCASE, v.color COLLATE NOCASE, v.size COLLATE NOCASE
   `).all(traderId) as Omit<TraderCartLine, 'lineTotal'>[]
   return rows.map((row) => ({ ...row, lineTotal: row.unitPrice * row.quantity }))
@@ -1741,7 +1930,11 @@ export function setTraderCartItem(
   quantity: number,
 ): void {
   const variant = db.prepare(`
-    SELECT stock FROM product_variants WHERE id = ?
+    SELECT v.stock
+    FROM product_variants v
+    JOIN products p ON p.id = v.product_id
+    LEFT JOIN factories f ON f.id = p.factory_id
+    WHERE v.id = ? AND (p.factory_id IS NULL OR f.active = 1)
   `).get(variantId) as { stock: number } | undefined
   if (!variant) throw new Error('PRODUCT_VARIANT_NOT_FOUND')
   if (quantity > variant.stock) throw new Error('INSUFFICIENT_STOCK')
@@ -1796,7 +1989,8 @@ function readOrders(
       o.delivery_method AS deliveryMethod, o.delivery_status AS deliveryStatus,
       o.delivery_address AS deliveryAddress, o.carrier,
       o.tracking_number AS trackingNumber, o.delivery_notes AS deliveryNotes,
-      o.shipping_cost AS shippingCost, o.subtotal,
+      o.shipping_cost AS shippingCost, o.product_shipping_amount AS productShippingAmount,
+      o.subtotal,
       o.deferred_percent AS deferredPercent,
       o.shipped_at AS shippedAt, o.ready_for_pickup_at AS readyForPickupAt,
       o.arrived_in_iraq_at AS arrivedInIraqAt,
@@ -1810,7 +2004,8 @@ function readOrders(
 
   const getItems = db.prepare(`
     SELECT product_name AS productName, color, size, customs_details AS customsDetails,
-      customs_fee_per_unit AS customsFeePerUnit, unit_price AS unitPrice,
+      customs_fee_per_unit AS customsFeePerUnit, shipping_fee_per_unit AS shippingFeePerUnit,
+      unit_price AS unitPrice,
       quantity, line_total AS lineTotal
     FROM order_items WHERE order_id = ?
     ORDER BY rowid ASC
@@ -1832,9 +2027,10 @@ function readOrders(
       }
     })
     const customsAmount = items.reduce((total, item) => total + item.customsTotal, 0)
+    const productShippingAmount = items.reduce((total, item) => total + item.shippingFeePerUnit * item.quantity, 0)
     const amountReceived = payments.reduce((total, payment) => total + payment.amount, 0)
     const upfrontPercent = 100 - row.deferredPercent
-    const paymentBase = row.subtotal + customsAmount
+    const paymentBase = row.subtotal + customsAmount + productShippingAmount
     const totalAmount = paymentBase + row.shippingCost
     const upfrontAmount = percentOf(paymentBase, upfrontPercent)
     return {
@@ -1842,6 +2038,7 @@ function readOrders(
       requiresTraderReview: Boolean(row.requiresTraderReview),
       hasBusinessPhoto: Boolean(row.hasBusinessPhoto),
       customsAmount,
+      productShippingAmount,
       totalAmount,
       upfrontPercent,
       upfrontAmount,
@@ -2110,7 +2307,7 @@ export function updateOrderDelivery(
         throw new Error('SHIPPING_FEE_LOCKED')
       }
     }
-    if (!Number.isSafeInteger(order.subtotal + order.customsAmount + (input.shippingCost ?? order.shippingCost))) {
+    if (!Number.isSafeInteger(order.subtotal + order.customsAmount + order.productShippingAmount + (input.shippingCost ?? order.shippingCost))) {
       throw new Error('ORDER_TOTAL_OUT_OF_RANGE')
     }
 
@@ -2262,12 +2459,15 @@ export function createTraderOrder(
       SELECT v.id AS variantId, p.id AS productId, p.name AS productName,
         v.color, v.size, p.wholesale_price AS unitPrice,
         p.customs_details AS customsDetails, p.customs_fee_per_unit AS customsFeePerUnit,
+        p.shipping_fee_per_unit AS shippingFeePerUnit,
         p.minimum_order_quantity AS minimumOrderQuantity,
         c.quantity, v.stock AS availableStock
       FROM trader_cart_items c
       JOIN product_variants v ON v.id = c.variant_id
       JOIN products p ON p.id = v.product_id
+      LEFT JOIN factories f ON f.id = p.factory_id
       WHERE c.trader_id = ?
+        AND (p.factory_id IS NULL OR f.active = 1)
       ORDER BY p.id, v.id
     `).all(trader.id) as Omit<TraderCartLine, 'lineTotal'>[]
     if (!rows.length) throw new Error('ORDER_CART_EMPTY')
@@ -2283,6 +2483,9 @@ export function createTraderOrder(
       if (!Number.isSafeInteger(lineTotal) || lineTotal <= 0) {
         throw new Error('ORDER_TOTAL_OUT_OF_RANGE')
       }
+      if (!Number.isSafeInteger(row.shippingFeePerUnit * row.quantity)) {
+        throw new Error('ORDER_TOTAL_OUT_OF_RANGE')
+      }
     }
 
     for (const row of rows) {
@@ -2294,9 +2497,11 @@ export function createTraderOrder(
 
     const subtotal = rows.reduce((total, row) => total + row.unitPrice * row.quantity, 0)
     const customsAmount = rows.reduce((total, row) => total + row.customsFeePerUnit * row.quantity, 0)
+    const productShippingAmount = rows.reduce((total, row) => total + row.shippingFeePerUnit * row.quantity, 0)
     if (!Number.isSafeInteger(subtotal) || subtotal <= 0
       || !Number.isSafeInteger(customsAmount) || customsAmount < 0
-      || !Number.isSafeInteger(subtotal + customsAmount)) {
+      || !Number.isSafeInteger(productShippingAmount) || productShippingAmount < 0
+      || !Number.isSafeInteger(subtotal + customsAmount + productShippingAmount)) {
       throw new Error('ORDER_TOTAL_OUT_OF_RANGE')
     }
 
@@ -2307,8 +2512,9 @@ export function createTraderOrder(
       INSERT INTO orders
         (id, order_number, trader_id, trader_name, company_name, email, business_location,
           requires_trader_review, status, delivery_method, delivery_address, subtotal,
+          product_shipping_amount,
           deferred_percent, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       orderNumber,
@@ -2321,6 +2527,7 @@ export function createTraderOrder(
       deliveryMethod,
       deliveryMethod === 'trader_company' ? deliveryAddress : '',
       subtotal,
+      productShippingAmount,
       trader.deferredPercent,
       createdAt,
     )
@@ -2331,8 +2538,9 @@ export function createTraderOrder(
     const insertItem = db.prepare(`
       INSERT INTO order_items
         (id, order_id, variant_id, product_id, product_name, color, size,
-          customs_details, customs_fee_per_unit, unit_price, quantity, line_total)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          customs_details, customs_fee_per_unit, shipping_fee_per_unit,
+          unit_price, quantity, line_total)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     const insertMovement = db.prepare(`
       INSERT INTO order_inventory_movements
@@ -2356,6 +2564,7 @@ export function createTraderOrder(
         row.size,
         row.customsDetails,
         row.customsFeePerUnit,
+        row.shippingFeePerUnit,
         row.unitPrice,
         row.quantity,
         lineTotal,

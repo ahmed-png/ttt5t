@@ -27,6 +27,7 @@ import {
   MoreHorizontal,
   Package,
   PackageSearch,
+  Palette,
   Plus,
   Search,
   Settings2,
@@ -72,6 +73,8 @@ type SectionKey =
   | 'support'
   | 'whatsapp'
 
+type AccentTheme = 'emerald' | 'ocean' | 'violet' | 'amber' | 'rose'
+
 type ProductVariant = {
   id: string
   color: string
@@ -93,12 +96,21 @@ type Product = {
   description: string
   customsDetails: string
   customsFeePerUnit: number | null
+  shippingFeePerUnit: number | null
+  factoryId: string | null
+  factoryName: string | null
   wholesalePrice: number | null
   minimumOrderQuantity: number
   totalStock: number | null
   variants: ProductVariant[]
   media: ProductMedia[]
   createdAt: string
+}
+
+type Factory = {
+  id: string
+  name: string
+  active: boolean
 }
 
 type ProductDraftVariant = { color: string; size: string; stock: number }
@@ -110,6 +122,7 @@ type OrderLine = {
   size: string
   customsDetails: string
   customsFeePerUnit: number | null
+  shippingFeePerUnit: number | null
   customsTotal: number | null
   unitPrice: number | null
   quantity: number
@@ -143,6 +156,7 @@ type Order = {
   trackingNumber: string
   deliveryNotes: string
   shippingCost: number | null
+  productShippingAmount: number | null
   customsAmount: number | null
   totalAmount: number | null
   subtotal: number | null
@@ -423,7 +437,10 @@ function DashboardApp({
   )
   const [todayDate] = useState(() => new Date())
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
-    getSavedPreference('dijla-theme', ['dark', 'light'], 'dark'),
+    getSavedPreference('dijla-theme', ['dark', 'light'], getSavedPreference('dijla-trader-theme', ['dark', 'light'], 'dark')),
+  )
+  const [accent, setAccent] = useState<AccentTheme>(() =>
+    getSavedPreference('dijla-accent', ['emerald', 'ocean', 'violet', 'amber', 'rose'], getSavedPreference('dijla-trader-accent', ['emerald', 'ocean', 'violet', 'amber', 'rose'], 'emerald')),
   )
   const [activeSection, setActiveSection] = useState<SectionKey>(() =>
     navigation.find(({ key }) => hasSectionAccess(user, key))?.key ?? 'products',
@@ -435,6 +452,8 @@ function DashboardApp({
   const [notifications, setNotifications] = useState<StaffNotification[]>([])
   const [notificationsError, setNotificationsError] = useState('')
   const [products, setProducts] = useState<Product[]>([])
+  const [factories, setFactories] = useState<Factory[]>([])
+  const [factoriesError, setFactoriesError] = useState('')
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsError, setProductsError] = useState('')
   const [showNotifications, setShowNotifications] = useState(false)
@@ -463,6 +482,8 @@ function DashboardApp({
     description: '',
     customsDetails: '',
     customsFeePerUnit: '0',
+    shippingFeePerUnit: '0',
+    factoryId: '',
     wholesalePrice: '',
     minimumOrderQuantity: '1',
   })
@@ -499,6 +520,22 @@ function DashboardApp({
     && !user.permissions.includes('products.view')
     && !user.permissions.includes('inventory.view')
   const visibleNavigation = navigation.filter(({ key }) => hasSectionAccess(user, key))
+
+  useEffect(() => {
+    if (!canManageManufacturing) return
+    let active = true
+    void apiRequest<{ factories: Factory[] }>('/api/factories')
+      .then((response) => {
+        if (active) {
+          setFactories(response.factories)
+          setFactoriesError('')
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setFactoriesError(error instanceof Error ? error.message : 'تعذر تحميل المصانع.')
+      })
+    return () => { active = false }
+  }, [canManageManufacturing])
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -621,6 +658,11 @@ function DashboardApp({
     persistPreference('dijla-theme', nextTheme)
   }
 
+  const changeAccent = (nextAccent: AccentTheme) => {
+    setAccent(nextAccent)
+    persistPreference('dijla-accent', nextAccent)
+  }
+
   const resetProductDraft = () => {
     setProductDraft({
       name: '',
@@ -628,6 +670,8 @@ function DashboardApp({
       description: '',
       customsDetails: '',
       customsFeePerUnit: '0',
+      shippingFeePerUnit: '0',
+      factoryId: '',
       wholesalePrice: '',
       minimumOrderQuantity: '1',
     })
@@ -651,6 +695,8 @@ function DashboardApp({
       description: product.description,
       customsDetails: product.customsDetails,
       customsFeePerUnit: product.customsFeePerUnit?.toString() ?? '0',
+      shippingFeePerUnit: product.shippingFeePerUnit?.toString() ?? '0',
+      factoryId: product.factoryId ?? '',
       wholesalePrice: product.wholesalePrice?.toString() ?? '',
       minimumOrderQuantity: product.minimumOrderQuantity.toString(),
     })
@@ -747,9 +793,11 @@ function DashboardApp({
     const wholesalePrice = Number(productDraft.wholesalePrice)
     const minimumOrderQuantity = Number(productDraft.minimumOrderQuantity)
     const customsFeePerUnit = Number(productDraft.customsFeePerUnit)
+    const shippingFeePerUnit = Number(productDraft.shippingFeePerUnit)
     if (!Number.isSafeInteger(wholesalePrice) || wholesalePrice < 1
       || !Number.isSafeInteger(minimumOrderQuantity) || minimumOrderQuantity < 1
-      || !Number.isSafeInteger(customsFeePerUnit) || customsFeePerUnit < 0) {
+      || !Number.isSafeInteger(customsFeePerUnit) || customsFeePerUnit < 0
+      || !Number.isSafeInteger(shippingFeePerUnit) || shippingFeePerUnit < 0) {
       setProductActionError(isEnglish ? 'Enter valid IQD prices, customs fees, and a minimum quantity.' : 'أدخل أسعارًا ورسوم تخليص صحيحة وحدًا أدنى صحيحًا.')
       return
     }
@@ -761,6 +809,8 @@ function DashboardApp({
         wholesalePrice,
         minimumOrderQuantity,
         customsFeePerUnit,
+        shippingFeePerUnit,
+        factoryId: productDraft.factoryId || null,
       }
       const body = new FormData()
       body.set('product', JSON.stringify(input))
@@ -1030,7 +1080,7 @@ function DashboardApp({
   }
 
   return (
-    <div className={`app-shell ${theme}`} dir={isEnglish ? 'ltr' : 'rtl'}>
+    <div className={`app-shell ${theme}`} dir={isEnglish ? 'ltr' : 'rtl'} data-accent={accent}>
       <aside className={`sidebar ${mobileSidebar ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
           <LogoMark />
@@ -1124,11 +1174,24 @@ function DashboardApp({
               <kbd><Command size={11} /> K</kbd>
             </label>
             <span className="topbar-divider" />
-            <button className="icon-button language-button" onClick={toggleLanguage} aria-label="Toggle language">
+            <button className="icon-button language-button" onClick={toggleLanguage} aria-label={isEnglish ? 'Switch to Arabic' : 'Switch to English'} title={isEnglish ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}>
               <Globe2 size={17} />
               <span>{isEnglish ? 'EN' : 'عربي'}</span>
             </button>
-            <button className="icon-button" onClick={toggleTheme} aria-label={isEnglish ? 'Toggle theme' : 'تغيير المظهر'}>
+            <label className="accent-picker" title={isEnglish ? 'Choose accent color' : 'اختر لون الواجهة'}>
+              <Palette size={16} />
+              <select aria-label={isEnglish ? 'Accent color' : 'لون الواجهة'} value={accent} onChange={(event) => {
+                const value = event.currentTarget.value
+                if (value === 'emerald' || value === 'ocean' || value === 'violet' || value === 'amber' || value === 'rose') changeAccent(value)
+              }}>
+                <option value="emerald">{isEnglish ? 'Emerald' : 'زمردي'}</option>
+                <option value="ocean">{isEnglish ? 'Ocean' : 'بحري'}</option>
+                <option value="violet">{isEnglish ? 'Violet' : 'بنفسجي'}</option>
+                <option value="amber">{isEnglish ? 'Amber' : 'كهرماني'}</option>
+                <option value="rose">{isEnglish ? 'Rose' : 'وردي'}</option>
+              </select>
+            </label>
+            <button className="icon-button theme-button" onClick={toggleTheme} aria-label={theme === 'dark' ? (isEnglish ? 'Switch to light theme' : 'التبديل إلى الوضع النهاري') : (isEnglish ? 'Switch to dark theme' : 'التبديل إلى الوضع الليلي')} title={theme === 'dark' ? (isEnglish ? 'Light theme' : 'الوضع النهاري') : (isEnglish ? 'Dark theme' : 'الوضع الليلي')}>
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <div className="notification-wrap">
@@ -1312,6 +1375,8 @@ function DashboardApp({
                 <label>{isEnglish ? 'Category' : 'التصنيف'}<input required minLength={2} maxLength={80} value={productDraft.category} onChange={(event) => setProductDraft((current) => ({ ...current, category: event.target.value }))} placeholder={isEnglish ? 'Clothing' : 'ملابس'} /></label>
                 <label>{isEnglish ? 'Wholesale price (IQD)' : 'سعر الجملة (د.ع)'}<input required type="number" min="1" max="1000000000" step="1" value={productDraft.wholesalePrice} onChange={(event) => setProductDraft((current) => ({ ...current, wholesalePrice: event.target.value }))} placeholder="0" dir="ltr" /></label>
               </div>
+              <label>{isEnglish ? 'Shipping fee per piece (IQD)' : 'أجرة الشحن لكل قطعة (د.ع)'}<input required type="number" min="0" max="1000000000" step="1" value={productDraft.shippingFeePerUnit} onChange={(event) => setProductDraft((current) => ({ ...current, shippingFeePerUnit: event.target.value }))} dir="ltr" /><small>{isEnglish ? 'Automatically multiplied by ordered quantity and added to the order total.' : 'تُضرب تلقائيًا في كمية الطلب وتُضاف إلى الإجمالي النهائي.'}</small></label>
+              {canManageManufacturing && <label>{isEnglish ? 'Ready factory (optional)' : 'المصنع الجاهز (اختياري)'}<select value={productDraft.factoryId} onChange={(event) => setProductDraft((current) => ({ ...current, factoryId: event.target.value }))}><option value="">{isEnglish ? 'General wholesale catalog' : 'كتالوج الجملة العام'}</option>{factories.filter(({ active }) => active || productDraft.factoryId === selectedProduct?.factoryId).map((factory) => <option key={factory.id} value={factory.id}>{factory.name}</option>)}</select>{factoriesError && <small role="alert">{factoriesError}</small>}</label>}
               <label>{isEnglish ? 'Minimum order quantity' : 'الحد الأدنى للطلب'}<input required type="number" min="1" max="1000000" step="1" value={productDraft.minimumOrderQuantity} onChange={(event) => setProductDraft((current) => ({ ...current, minimumOrderQuantity: event.target.value }))} dir="ltr" /></label>
               <div className="product-form-grid">
                 <label>{isEnglish ? 'Customs fee per piece (IQD)' : 'رسوم التخليص للقطعة (د.ع)'}<input required type="number" min="0" max="1000000000" step="1" value={productDraft.customsFeePerUnit} onChange={(event) => setProductDraft((current) => ({ ...current, customsFeePerUnit: event.target.value }))} dir="ltr" /></label>
@@ -1437,11 +1502,12 @@ function DashboardApp({
               </div>
             </section>}
             <div className="order-detail-lines">{selectedOrder.items.map((item, index) => (
-              <div className="order-detail-line" key={`${selectedOrder.id}-${index}`}><div><strong>{item.productName}</strong><span>{item.color} · {item.size} · {item.quantity} {isEnglish ? 'pcs' : 'قطعة'}</span>{item.customsDetails && <small>{item.customsDetails}</small>}</div><b>{item.lineTotal === null ? '—' : `${item.lineTotal.toLocaleString(isEnglish ? 'en-IQ' : 'ar-IQ')} ${isEnglish ? 'IQD' : 'د.ع'}`}{item.customsTotal !== null && item.customsTotal > 0 && <small>{isEnglish ? ' + customs ' : ' + تخليص '}{formatOrderMoney(item.customsTotal)}</small>}</b></div>
+              <div className="order-detail-line" key={`${selectedOrder.id}-${index}`}><div><strong>{item.productName}</strong><span>{item.color} · {item.size} · {item.quantity} {isEnglish ? 'pcs' : 'قطعة'}</span>{item.customsDetails && <small>{item.customsDetails}</small>}</div><b>{item.lineTotal === null ? '—' : `${item.lineTotal.toLocaleString(isEnglish ? 'en-IQ' : 'ar-IQ')} ${isEnglish ? 'IQD' : 'د.ع'}`}{item.customsTotal !== null && item.customsTotal > 0 && <small>{isEnglish ? ' + customs ' : ' + تخليص '}{formatOrderMoney(item.customsTotal)}</small>}{item.shippingFeePerUnit !== null && item.shippingFeePerUnit * item.quantity > 0 && <small>{isEnglish ? ' + product shipping ' : ' + شحن المنتج '}{formatOrderMoney(item.shippingFeePerUnit * item.quantity)}</small>}</b></div>
             ))}</div>
             <div className="order-detail-total"><span>{isEnglish ? 'Merchandise subtotal' : 'مجموع البضائع'}</span><strong>{formatOrderMoney(selectedOrder.subtotal)}</strong></div>
             {canSeeFinance && <>
               <div className="order-detail-total"><span>{isEnglish ? 'Customs clearance' : 'التخليص الكمركي'}</span><strong>{formatOrderMoney(selectedOrder.customsAmount)}</strong></div>
+              <div className="order-detail-total"><span>{isEnglish ? 'Product shipping' : 'شحن المنتجات'}</span><strong>{formatOrderMoney(selectedOrder.productShippingAmount)}</strong></div>
               <div className="order-detail-total"><span>{isEnglish ? 'Delivery fee' : 'أجور التوصيل'}</span><strong>{formatOrderMoney(selectedOrder.shippingCost)}</strong></div>
               <div className="order-detail-total"><span>{isEnglish ? 'Total order value' : 'إجمالي الطلب'}</span><strong>{formatOrderMoney(selectedOrder.totalAmount)}</strong></div>
             </>}

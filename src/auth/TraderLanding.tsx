@@ -9,16 +9,20 @@ import {
   Clock3,
   Download,
   Factory,
+  Globe2,
   LoaderCircle,
   LogOut,
   Minus,
+  Moon,
   PackageSearch,
+  Palette,
   Plus,
   Search,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
+  Sun,
   Trash2,
   Truck,
 } from 'lucide-react'
@@ -44,11 +48,14 @@ type CatalogMedia = {
 
 type CatalogProduct = {
   id: string
+  factoryId: string | null
+  factoryName: string | null
   name: string
   category: string
   description: string
   customsDetails: string
   customsFeePerUnit: number
+  shippingFeePerUnit: number
   wholesalePrice: number
   minimumOrderQuantity: number
   totalStock: number
@@ -65,6 +72,7 @@ type CartLine = {
   unitPrice: number
   customsDetails: string
   customsFeePerUnit: number
+  shippingFeePerUnit: number
   minimumOrderQuantity: number
   quantity: number
   availableStock: number
@@ -87,6 +95,7 @@ type TraderOrder = {
   trackingNumber: string
   deliveryNotes: string
   shippingCost: number
+  productShippingAmount: number
   customsAmount: number
   totalAmount: number
   subtotal: number
@@ -118,6 +127,7 @@ type TraderOrder = {
     size: string
     customsDetails: string
     customsFeePerUnit: number
+    shippingFeePerUnit: number
     customsTotal: number
     unitPrice: number
     quantity: number
@@ -130,6 +140,7 @@ type ManufacturingRequest = {
   requestNumber: string
   traderName: string
   companyName: string
+  factoryName: string | null
   productName: string
   productType: string
   brandMode: 'business_name' | 'private_brand'
@@ -148,8 +159,19 @@ type ManufacturingRequest = {
   updatedAt: string
 }
 
-type StoreTab = 'catalog' | 'cart' | 'orders' | 'manufacturing' | 'support'
+type TraderFactory = {
+  id: string
+  name: string
+  location: string
+  description: string
+  specialties: string
+  active: boolean
+  productCount: number
+}
+
+type StoreTab = 'catalog' | 'cart' | 'orders' | 'factories' | 'manufacturing' | 'support'
 type DeliveryMethod = TraderOrder['deliveryMethod']
+type AccentTheme = 'emerald' | 'ocean' | 'violet' | 'amber' | 'rose'
 
 type TraderLandingProps = {
   trader: TraderProfile
@@ -171,14 +193,28 @@ function businessPhotoUrl() {
     : '/api/trader-auth/business-photo'
 }
 
+function savedAccentTheme(): AccentTheme {
+  const saved = window.localStorage.getItem('dijla-accent') ?? window.localStorage.getItem('dijla-trader-accent')
+  return saved === 'ocean' || saved === 'violet' || saved === 'amber' || saved === 'rose'
+    ? saved
+    : 'emerald'
+}
+
 export default function TraderLanding({ trader, onLogout, onProfileUpdated }: TraderLandingProps) {
-  const english = window.localStorage.getItem('dijla-language') === 'en'
+  const [language, setLanguage] = useState<'ar' | 'en'>(() => window.localStorage.getItem('dijla-language') === 'en' ? 'en' : 'ar')
+  const english = language === 'en'
   const approved = trader.reviewStatus === 'approved'
   const createdAt = new Intl.DateTimeFormat(english ? 'en-IQ' : 'ar-IQ', { dateStyle: 'medium' })
     .format(new Date(trader.createdAt))
   const [tab, setTab] = useState<StoreTab>('catalog')
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const savedTheme = window.localStorage.getItem('dijla-theme') ?? window.localStorage.getItem('dijla-trader-theme')
+    return savedTheme === 'light' ? 'light' : 'dark'
+  })
+  const [accent, setAccent] = useState<AccentTheme>(savedAccentTheme)
   const [selectedCategory, setSelectedCategory] = useState('')
   const [catalog, setCatalog] = useState<CatalogProduct[]>([])
+  const [factories, setFactories] = useState<TraderFactory[]>([])
   const [cart, setCart] = useState<CartLine[]>([])
   const [orders, setOrders] = useState<TraderOrder[]>([])
   const [manufacturingRequests, setManufacturingRequests] = useState<ManufacturingRequest[]>([])
@@ -191,33 +227,58 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('company_pickup')
   const [deliveryAddress, setDeliveryAddress] = useState(trader.businessLocation)
-  const [manufacturingDraft, setManufacturingDraft] = useState({
-    productName: '',
-    productType: '',
-    brandMode: 'business_name' as ManufacturingRequest['brandMode'],
-    brandName: '',
-    quantity: '1',
-    specifications: '',
-    traderNotes: '',
-  })
   const [profileEditing, setProfileEditing] = useState(!trader.businessLocation || !trader.hasBusinessPhoto)
   const [profileLocation, setProfileLocation] = useState(trader.businessLocation)
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null)
+
+  const toggleLanguage = () => {
+    const nextLanguage = english ? 'ar' : 'en'
+    setLanguage(nextLanguage)
+    try {
+      window.localStorage.setItem('dijla-language', nextLanguage)
+      setError('')
+    } catch {
+      setError(english ? 'Could not save the language preference on this device.' : 'تعذر حفظ تفضيل اللغة على هذا الجهاز.')
+    }
+  }
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    try {
+      window.localStorage.setItem('dijla-theme', nextTheme)
+      setError('')
+    } catch {
+      setError(english ? 'Could not save the theme preference on this device.' : 'تعذر حفظ تفضيل المظهر على هذا الجهاز.')
+    }
+  }
+
+  const changeAccent = (nextAccent: AccentTheme) => {
+    setAccent(nextAccent)
+    try {
+      window.localStorage.setItem('dijla-accent', nextAccent)
+      setError('')
+    } catch {
+      setError(english ? 'Could not save the color preference on this device.' : 'تعذر حفظ تفضيل اللون على هذا الجهاز.')
+    }
+  }
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const [catalogResponse, cartResponse, ordersResponse, manufacturingResponse] = await Promise.all([
+      const [catalogResponse, cartResponse, ordersResponse, manufacturingResponse, factoriesResponse] = await Promise.all([
         apiRequest<{ products: CatalogProduct[] }>('/api/trader-auth/catalog'),
         apiRequest<{ items: CartLine[] }>('/api/trader-auth/cart'),
         apiRequest<{ orders: TraderOrder[] }>('/api/trader-auth/orders'),
         apiRequest<{ requests: ManufacturingRequest[] }>('/api/trader-auth/manufacturing/requests'),
+        apiRequest<{ factories: TraderFactory[] }>('/api/trader-auth/factories'),
       ])
       setCatalog(catalogResponse.products)
       setCart(cartResponse.items)
       setOrders(ordersResponse.orders)
       setManufacturingRequests(manufacturingResponse.requests)
+      setFactories(factoriesResponse.factories)
       setSelectedVariants((current) => {
         const next = { ...current }
         for (const product of catalogResponse.products) {
@@ -269,9 +330,15 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
     void loadWorkspace()
   }, [loadWorkspace])
 
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.documentElement.dir = english ? 'ltr' : 'rtl'
+  }, [english, language])
+
+  const regularCatalog = useMemo(() => catalog.filter(({ factoryId }) => !factoryId), [catalog])
   const filteredCatalog = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
-    return catalog.filter((product) => {
+    return regularCatalog.filter((product) => {
       if (selectedCategory && product.category !== selectedCategory) return false
       if (!term) return true
       const variants = product.variants.map(({ color, size }) => `${color} ${size}`).join(' ')
@@ -279,16 +346,17 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
         .toLocaleLowerCase()
         .includes(term)
     })
-  }, [catalog, search, selectedCategory])
+  }, [regularCatalog, search, selectedCategory])
 
   const categories = useMemo(
-    () => [...new Set(catalog.map(({ category }) => category))].sort((a, b) => a.localeCompare(b)),
-    [catalog],
+    () => [...new Set(regularCatalog.map(({ category }) => category))].sort((a, b) => a.localeCompare(b)),
+    [regularCatalog],
   )
 
   const cartTotal = cart.reduce((total, item) => total + item.lineTotal, 0)
   const customsTotal = cart.reduce((total, item) => total + item.customsFeePerUnit * item.quantity, 0)
-  const paymentBase = cartTotal + customsTotal
+  const productShippingTotal = cart.reduce((total, item) => total + item.shippingFeePerUnit * item.quantity, 0)
+  const paymentBase = cartTotal + customsTotal + productShippingTotal
   const upfrontPercent = 100 - trader.deferredPercent
   const upfrontAmount = amountForPercent(paymentBase, upfrontPercent)
   const balanceAmount = paymentBase - upfrontAmount
@@ -339,10 +407,10 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
     }
   }
 
-  const addToCart = async (product: CatalogProduct) => {
+  const addToCart = async (product: CatalogProduct, requestedQuantity?: number) => {
     const variantId = selectedVariants[product.id]
     const variant = product.variants.find((option) => option.id === variantId)
-    const quantity = quantities[product.id] ?? 1
+    const quantity = requestedQuantity ?? quantities[product.id] ?? 1
     if (!variant || quantity < 1) return
     const existingQuantity = cart.find((item) => item.variantId === variantId)?.quantity ?? 0
     if (await updateCart(variantId, existingQuantity + quantity)) setTab('cart')
@@ -384,38 +452,30 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
     }
   }
 
-  const submitManufacturingRequest = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const quantity = Number(manufacturingDraft.quantity)
-    if (!Number.isSafeInteger(quantity) || quantity < 1) {
-      setError(english ? 'Enter a valid manufacturing quantity.' : 'أدخل كمية تصنيع صحيحة.')
+  const requestFactoryQuote = async (factory: TraderFactory, product: CatalogProduct) => {
+    const quantity = quantities[product.id] ?? product.minimumOrderQuantity
+    if (!Number.isSafeInteger(quantity) || quantity < product.minimumOrderQuantity) {
+      setError(english
+        ? `Minimum quote quantity is ${product.minimumOrderQuantity}.`
+        : `الحد الأدنى لطلب عرض السعر ${product.minimumOrderQuantity} قطعة.`)
       return
     }
     setSaving(true)
     setError('')
     setNotice('')
     try {
-      const response = await apiRequest<{ request: ManufacturingRequest }>('/api/trader-auth/manufacturing/requests', {
+      const response = await apiRequest<{ request: ManufacturingRequest }>(`/api/trader-auth/factories/${factory.id}/quotes`, {
         method: 'POST',
-        body: JSON.stringify({ ...manufacturingDraft, quantity }),
+        body: JSON.stringify({ productId: product.id, quantity }),
       })
       setManufacturingRequests((current) => [response.request, ...current])
-      setManufacturingDraft({
-        productName: '',
-        productType: '',
-        brandMode: 'business_name',
-        brandName: '',
-        quantity: '1',
-        specifications: '',
-        traderNotes: '',
-      })
       setNotice(english
-        ? `Manufacturing request ${response.request.requestNumber} was submitted for review.`
-        : `تم إرسال طلب التصنيع ${response.request.requestNumber} للمراجعة.`)
+        ? `Quote request ${response.request.requestNumber} was sent to ${factory.name}.`
+        : `تم إرسال طلب عرض السعر ${response.request.requestNumber} إلى ${factory.name}.`)
     } catch (submitError) {
       setError(submitError instanceof Error
         ? submitError.message
-        : (english ? 'Could not submit the manufacturing request.' : 'تعذر إرسال طلب التصنيع.'))
+        : (english ? 'Could not request this factory quote.' : 'تعذر طلب عرض السعر من المصنع.'))
     } finally {
       setSaving(false)
     }
@@ -520,7 +580,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
   }
 
   return (
-    <main className="auth-shell trader-shell" dir={english ? 'ltr' : 'rtl'}>
+    <main className="auth-shell trader-shell" dir={english ? 'ltr' : 'rtl'} data-theme={theme} data-accent={accent}>
       <div className="auth-orb auth-orb-one" />
       <div className="auth-orb auth-orb-two" />
       <section className="trader-landing trader-store glass-card">
@@ -529,9 +589,31 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
             <div className="auth-brand-mark"><span>د</span></div>
             <div><strong>دجلة <em>جملة</em></strong><small>DIJLA WHOLESALE</small></div>
           </div>
-          <button type="button" className="trader-logout" onClick={() => void onLogout()}>
-            <LogOut size={15} />{english ? 'Sign out' : 'تسجيل الخروج'}
-          </button>
+          <div className="trader-header-actions">
+            <button type="button" className="trader-language-toggle" onClick={toggleLanguage} aria-label={english ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'} title={english ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية'}>
+              <Globe2 size={15} /><span>{english ? 'EN' : 'عربي'}</span>
+            </button>
+            <label className="trader-accent-picker" title={english ? 'Choose accent color' : 'اختر لون الواجهة'}>
+              <Palette size={15} />
+              <select aria-label={english ? 'Accent color' : 'لون الواجهة'} value={accent} onChange={(event) => {
+                const value = event.currentTarget.value
+                if (value === 'emerald' || value === 'ocean' || value === 'violet' || value === 'amber' || value === 'rose') changeAccent(value)
+              }}>
+                <option value="emerald">{english ? 'Emerald' : 'زمردي'}</option>
+                <option value="ocean">{english ? 'Ocean' : 'بحري'}</option>
+                <option value="violet">{english ? 'Violet' : 'بنفسجي'}</option>
+                <option value="amber">{english ? 'Amber' : 'كهرماني'}</option>
+                <option value="rose">{english ? 'Rose' : 'وردي'}</option>
+              </select>
+            </label>
+            <button type="button" className="trader-theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? (english ? 'Switch to light theme' : 'التبديل إلى الوضع النهاري') : (english ? 'Switch to dark theme' : 'التبديل إلى الوضع الليلي')}>
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? (english ? 'Light' : 'نهاري') : (english ? 'Dark' : 'ليلي')}
+            </button>
+            <button type="button" className="trader-logout" onClick={() => void onLogout()}>
+              <LogOut size={15} />{english ? 'Sign out' : 'تسجيل الخروج'}
+            </button>
+          </div>
         </header>
 
         <div className="trader-welcome trader-store-welcome">
@@ -587,6 +669,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
               <button className={tab === 'catalog' ? 'selected' : ''} onClick={() => setTab('catalog')}><Store size={16} /><span>{english ? 'Catalog' : 'الكتالوج'}</span></button>
               <button className={tab === 'cart' ? 'selected' : ''} onClick={() => setTab('cart')}><ShoppingBag size={16} /><span>{english ? 'Cart' : 'السلة'}</span><b>{cartCount}</b></button>
               <button className={tab === 'orders' ? 'selected' : ''} onClick={() => setTab('orders')}><PackageSearch size={16} /><span>{english ? 'My orders' : 'طلباتي'}</span><b>{orders.length}</b></button>
+              <button className={tab === 'factories' ? 'selected' : ''} onClick={() => setTab('factories')}><Factory size={16} /><span>{english ? 'Factories' : 'المصانع'}</span><b>{factories.length}</b></button>
               <button className={tab === 'manufacturing' ? 'selected' : ''} onClick={() => setTab('manufacturing')}><Sparkles size={16} /><span>{english ? 'Private label' : 'التصنيع الخاص'}</span><b>{manufacturingRequests.length}</b></button>
               <button className={tab === 'support' ? 'selected' : ''} onClick={() => setTab('support')}><CircleHelp size={16} /><span>{english ? 'Support' : 'الدعم الفني'}</span></button>
             </nav>
@@ -608,8 +691,8 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
               <label className="trader-catalog-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={english ? 'Find a product...' : 'ابحث عن منتج...'} /></label>
             </div>
             <div className="trader-category-filters" aria-label={english ? 'Product categories' : 'تصنيفات المنتجات'}>
-              <button className={!selectedCategory ? 'selected' : ''} onClick={() => setSelectedCategory('')}>{english ? 'All' : 'الكل'}<b>{catalog.length}</b></button>
-              {categories.map((category) => <button key={category} className={selectedCategory === category ? 'selected' : ''} onClick={() => setSelectedCategory(category)}>{category}<b>{catalog.filter((product) => product.category === category).length}</b></button>)}
+              <button className={!selectedCategory ? 'selected' : ''} onClick={() => setSelectedCategory('')}>{english ? 'All' : 'الكل'}<b>{regularCatalog.length}</b></button>
+              {categories.map((category) => <button key={category} className={selectedCategory === category ? 'selected' : ''} onClick={() => setSelectedCategory(category)}>{category}<b>{regularCatalog.filter((product) => product.category === category).length}</b></button>)}
             </div>
             {filteredCatalog.length ? <div className="trader-product-grid">{filteredCatalog.map((product) => {
               const variantId = selectedVariants[product.id] ?? product.variants[0]?.id ?? ''
@@ -664,7 +747,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
             {cart.length ? <>
               <div className="trader-cart-lines">{cart.map((item) => (
                 <article className="trader-cart-line" key={item.variantId}>
-                  <div className="trader-cart-item-info"><strong>{item.productName}</strong><span>{item.color} · {item.size}</span><small>{formatMoney(item.unitPrice, english)} {english ? 'each' : 'للقطعة'}</small></div>
+                  <div className="trader-cart-item-info"><strong>{item.productName}</strong><span>{item.color} · {item.size}</span><small>{formatMoney(item.unitPrice, english)} {english ? 'each' : 'للقطعة'}{item.shippingFeePerUnit > 0 ? ` · ${english ? 'shipping' : 'شحن'} ${formatMoney(item.shippingFeePerUnit * item.quantity, english)}` : ''}</small></div>
                   <div className="trader-cart-quantity">
                     <button aria-label={english ? 'Decrease quantity' : 'تقليل الكمية'} disabled={saving || item.quantity <= 1} onClick={() => void updateCart(item.variantId, item.quantity - 1)}><Minus size={13} /></button>
                     <span>{item.quantity}</span>
@@ -694,11 +777,13 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
                   <strong>{formatMoney(cartTotal, english)}</strong>
                   <span>{english ? 'Customs clearance' : 'التخليص الكمركي'}</span>
                   <strong>{formatMoney(customsTotal, english)}</strong>
-                  <span>{english ? 'Items + customs' : 'البضائع والتخليص'}</span>
+                  <span>{english ? 'Product shipping' : 'شحن المنتجات'}</span>
+                  <strong>{formatMoney(productShippingTotal, english)}</strong>
+                  <span>{english ? 'Order total' : 'إجمالي الطلب'}</span>
                   <strong>{formatMoney(paymentBase, english)}</strong>
                   <small>{english
-                    ? `${upfrontPercent}% due with order: ${formatMoney(upfrontAmount, true)} · ${trader.deferredPercent}% balance: ${formatMoney(balanceAmount, true)}. Delivery fees, if any, are due at handover.`
-                    : `${upfrontPercent}٪ عند الطلب: ${formatMoney(upfrontAmount, false)} · ${trader.deferredPercent}٪ رصيد: ${formatMoney(balanceAmount, false)}. تضاف أجور التوصيل - إن وجدت - إلى رصيد التسليم.`}</small>
+                    ? `${upfrontPercent}% due with order: ${formatMoney(upfrontAmount, true)} · ${trader.deferredPercent}% balance: ${formatMoney(balanceAmount, true)}. Product shipping is included; delivery fees, if any, are due at handover.`
+                    : `${upfrontPercent}٪ عند الطلب: ${formatMoney(upfrontAmount, false)} · ${trader.deferredPercent}٪ رصيد: ${formatMoney(balanceAmount, false)}. شحن المنتجات مشمول؛ تضاف أجور التوصيل - إن وجدت - عند التسليم.`}</small>
                   <button className="trader-submit-order" disabled={saving || unmetMinimums.length > 0} onClick={() => void submitOrder()}>
                     {saving ? <LoaderCircle size={15} className="loading-spin" /> : <Check size={15} />}
                     {english ? 'Submit order' : 'إرسال الطلب'}
@@ -721,14 +806,15 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
                   {(order.carrier || order.trackingNumber) && <div className="trader-order-business-location"><Truck size={14} /><span>{[order.carrier, order.trackingNumber && `${english ? 'Tracking' : 'التتبع'}: ${order.trackingNumber}`].filter(Boolean).join(' · ')}</span></div>}
                   {order.businessLocation && <div className="trader-order-business-location"><Building2 size={14} /><span>{order.businessLocation}</span></div>}
                   {order.hasBusinessPhoto && <img className="trader-order-business-photo" src={businessPhotoUrl()} alt={english ? 'Your registered business storefront' : 'واجهة منشأتك المسجلة'} />}
-                  {order.items.map((item, index) => <div className="trader-order-item" key={`${order.id}-${index}`}><span>{item.productName} · {item.color} · {item.size}{item.customsDetails ? ` · ${item.customsDetails}` : ''}</span><span>{item.quantity} × {formatMoney(item.unitPrice, english)}{item.customsFeePerUnit > 0 ? ` · ${english ? 'Customs' : 'تخليص'} ${formatMoney(item.customsTotal, english)}` : ''}</span><strong>{formatMoney(item.lineTotal + item.customsTotal, english)}</strong></div>)}
+                  {order.items.map((item, index) => <div className="trader-order-item" key={`${order.id}-${index}`}><span>{item.productName} · {item.color} · {item.size}{item.customsDetails ? ` · ${item.customsDetails}` : ''}</span><span>{item.quantity} × {formatMoney(item.unitPrice, english)}{item.customsFeePerUnit > 0 ? ` · ${english ? 'Customs' : 'تخليص'} ${formatMoney(item.customsTotal, english)}` : ''}{item.shippingFeePerUnit > 0 ? ` · ${english ? 'Product shipping' : 'شحن المنتج'} ${formatMoney(item.shippingFeePerUnit * item.quantity, english)}` : ''}</span><strong>{formatMoney(item.lineTotal + item.customsTotal + item.shippingFeePerUnit * item.quantity, english)}</strong></div>)}
                   <div className="trader-order-payment-summary">
                     <div><span>{english ? 'Merchandise subtotal' : 'مجموع البضائع'}</span><strong>{formatMoney(order.subtotal, english)}</strong></div>
                     <div><span>{english ? 'Customs clearance' : 'التخليص الكمركي'}</span><strong>{formatMoney(order.customsAmount, english)}</strong></div>
+                    <div><span>{english ? 'Product shipping' : 'شحن المنتجات'}</span><strong>{formatMoney(order.productShippingAmount, english)}</strong></div>
                     <div><span>{english ? 'Delivery fee' : 'أجور التوصيل'}</span><strong>{formatMoney(order.shippingCost, english)}</strong></div>
                     <div><span>{english ? 'Total order value' : 'إجمالي الطلب'}</span><strong>{formatMoney(order.totalAmount, english)}</strong></div>
                     <div><span>{english ? `Initial payment · ${order.upfrontPercent}%` : `الدفعة الأولى · ${order.upfrontPercent}٪`}</span><strong>{formatMoney(order.upfrontAmount, english)}{order.upfrontPaid && <small>{english ? 'Received' : 'مستلمة'}</small>}</strong></div>
-                    <div><span>{english ? `Deferred balance + delivery fee · ${order.deferredPercent}%` : `الرصيد المؤجل وأجور التوصيل · ${order.deferredPercent}٪`}</span><strong>{formatMoney(order.balanceAmount, english)}{order.balancePaid && <small>{english ? 'Received' : 'مستلم'}</small>}</strong></div>
+                    <div><span>{english ? 'Deferred balance + delivery fee' : 'الرصيد المؤجل وأجور التوصيل'}</span><strong>{formatMoney(order.balanceAmount, english)}{order.balancePaid && <small>{english ? 'Received' : 'مستلم'}</small>}</strong></div>
                     <div><span>{english ? 'Total received' : 'إجمالي المقبوض'}</span><strong>{formatMoney(order.amountReceived, english)}</strong></div>
                     <div><span>{english ? 'Remaining balance' : 'الرصيد المتبقي'}</span><strong>{formatMoney(order.remainingAmount, english)}</strong></div>
                   </div>
@@ -738,39 +824,62 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
               </details>
             ))}</div> : <div className="trader-store-empty"><PackageSearch size={21} /><span>{english ? 'You have not submitted an order yet.' : 'لم ترسل أي طلب بعد.'}</span><button className="trader-inline-link" onClick={() => setTab('catalog')}>{english ? 'Start shopping' : 'ابدأ التسوق'}<ArrowUpLeft size={14} /></button></div>}
           </section>
+        ) : tab === 'factories' ? (
+          <section className="trader-factories-section">
+            <div className="trader-catalog-toolbar">
+              <div><h2>{english ? 'Partner factories' : 'المصانع الجاهزة'}</h2><p>{english ? 'Factories and available wholesale items published by the Dijla team.' : 'مصانع ومنتجات جاهزة يضيفها فريق دجلة وتظهر لك مباشرة.'}</p></div>
+            </div>
+            {factories.length ? <div className="trader-factory-list">{factories.map((factory) => {
+              const offerings = catalog.filter(({ factoryId }) => factoryId === factory.id)
+              return (
+                <article className="trader-factory-card" key={factory.id}>
+                  <header>
+                    <span className="trader-factory-icon"><Factory size={19} /></span>
+                    <div><h3>{factory.name}</h3><p>{[factory.location, factory.specialties].filter(Boolean).join(' · ')}</p></div>
+                    <span className="trader-factory-count">{offerings.length} {english ? 'offers' : 'منتج متاح'}</span>
+                  </header>
+                  {factory.description && <p className="trader-factory-description">{factory.description}</p>}
+                  {offerings.length ? <div className="trader-factory-products">{offerings.map((product) => {
+                    const variantId = selectedVariants[product.id] ?? product.variants.find(({ stock }) => stock > 0)?.id ?? product.variants[0]?.id ?? ''
+                    const quantity = quantities[product.id] ?? product.minimumOrderQuantity
+                    return (
+                      <article className="trader-factory-product" key={product.id}>
+                        <div className="trader-factory-product-main">
+                          <strong>{product.name}</strong>
+                          <span>{product.category} · {product.minimumOrderQuantity} {english ? 'minimum' : 'الحد الأدنى'}</span>
+                          <b>{formatMoney(product.wholesalePrice, english)} {english ? 'per piece' : 'للقطعة'}</b>
+                          {product.shippingFeePerUnit > 0 && <small>{english ? 'Shipping' : 'الشحن'} · {formatMoney(product.shippingFeePerUnit, english)} {english ? 'per piece' : 'للقطعة'}</small>}
+                        </div>
+                        <label className="trader-factory-option">
+                          <span>{english ? 'Option' : 'الخيار'}</span>
+                          <select value={variantId} onChange={(event) => setSelectedVariants((current) => ({ ...current, [product.id]: event.target.value }))}>
+                            {product.variants.map((variant) => <option key={variant.id} value={variant.id} disabled={variant.stock <= 0}>{variant.color} · {variant.size} — {variant.stock} {english ? 'in stock' : 'متوفر'}</option>)}
+                          </select>
+                        </label>
+                        <label className="trader-factory-quantity"><span>{english ? 'Quantity' : 'الكمية'}</span><input type="number" min={product.minimumOrderQuantity} max={product.totalStock} step="1" value={quantity} onChange={(event) => setQuantities((current) => ({ ...current, [product.id]: Number(event.target.value) }))} /></label>
+                        <div className="trader-factory-actions">
+                          <button className="trader-add-button" disabled={saving || !variantId || quantity < product.minimumOrderQuantity || quantity > (product.variants.find(({ id }) => id === variantId)?.stock ?? 0) || product.totalStock <= 0} onClick={() => void addToCart(product, quantity)}><ShoppingBag size={14} />{english ? 'Add to cart' : 'أضف للسلة'}</button>
+                          <button className="trader-inline-link" disabled={saving} onClick={() => void requestFactoryQuote(factory, product)}>{english ? 'Request a quote' : 'اطلب عرض سعر'}</button>
+                        </div>
+                      </article>
+                    )
+                  })}</div> : <div className="trader-store-empty"><PackageSearch size={18} />{english ? 'Factory offers are being prepared.' : 'يتم تجهيز منتجات المصنع.'}</div>}
+                </article>
+              )
+            })}</div> : <div className="trader-store-empty"><Factory size={20} /><span>{english ? 'No ready factories are currently listed.' : 'لا توجد مصانع جاهزة منشورة حاليًا.'}</span></div>}
+          </section>
         ) : tab === 'manufacturing' ? (
           <section className="trader-manufacturing-section">
             <div className="trader-catalog-toolbar">
-              <div><h2>{english ? 'Private-label manufacturing' : 'التصنيع بعلامتك الخاصة'}</h2><p>{english ? 'Describe what you need. The team will review it and send you a quote before production.' : 'اشرح ما تريد تصنيعه؛ يراجع الفريق طلبك ويرسل عرض سعر قبل بدء الإنتاج.'}</p></div>
+              <div><h2>{english ? 'Factory quotes and production' : 'عروض المصانع والتصنيع'}</h2><p>{english ? 'Review your factory quote requests and follow accepted work through production.' : 'راجع عروض المصانع التي طلبتها وتابع مراحل التصنيع بعد قبول العرض.'}</p></div>
             </div>
-            <div className="trader-manufacturing-note"><Factory size={16} /><span>{english ? 'This is a quote request, not a catalog order. It does not reserve stock or charge your account.' : 'هذا طلب تسعير وليس طلبًا من الكتالوج؛ لا يحجز مخزونًا ولا يسجل دفعة على حسابك.'}</span></div>
-            <form className="manufacturing-trader-form" onSubmit={(event) => void submitManufacturingRequest(event)}>
-              <div className="manufacturing-form-grid">
-                <label>{english ? 'Product name / design' : 'اسم المنتج أو التصميم'}<input required minLength={2} maxLength={120} value={manufacturingDraft.productName} onChange={(event) => setManufacturingDraft((current) => ({ ...current, productName: event.target.value }))} placeholder={english ? 'e.g. Cotton work shirt' : 'مثال: قميص عمل قطني'} /></label>
-                <label>{english ? 'Product type' : 'نوع المنتج'}<input required minLength={2} maxLength={80} value={manufacturingDraft.productType} onChange={(event) => setManufacturingDraft((current) => ({ ...current, productType: event.target.value }))} placeholder={english ? 'Clothing, tools, packaging...' : 'ملابس، عدد يدوية، تغليف...'} /></label>
-                <label>{english ? 'Quantity' : 'الكمية المطلوبة'}<input required type="number" min="1" max="10000000" step="1" value={manufacturingDraft.quantity} onChange={(event) => setManufacturingDraft((current) => ({ ...current, quantity: event.target.value }))} /></label>
-                <label>{english ? 'Branding' : 'العلامة التجارية'}<select value={manufacturingDraft.brandMode} onChange={(event) => {
-                  const brandMode = event.currentTarget.value
-                  if (brandMode === 'business_name' || brandMode === 'private_brand') {
-                    setManufacturingDraft((current) => ({ ...current, brandMode }))
-                  }
-                }}>
-                  <option value="business_name">{english ? `Use my business name (${trader.companyName})` : `باسم منشأتي (${trader.companyName})`}</option>
-                  <option value="private_brand">{english ? 'Use my own private brand' : 'باستخدام علامتي التجارية الخاصة'}</option>
-                </select></label>
-              </div>
-              {manufacturingDraft.brandMode === 'private_brand' && <label>{english ? 'Private brand name' : 'اسم العلامة التجارية الخاصة'}<input required minLength={2} maxLength={120} value={manufacturingDraft.brandName} onChange={(event) => setManufacturingDraft((current) => ({ ...current, brandName: event.target.value }))} /></label>}
-              <label>{english ? 'Required specifications' : 'المواصفات المطلوبة'}<textarea required minLength={10} maxLength={1000} rows={4} value={manufacturingDraft.specifications} onChange={(event) => setManufacturingDraft((current) => ({ ...current, specifications: event.target.value }))} placeholder={english ? 'Materials, sizes, colors, packaging, logo placement, and other requirements' : 'المواد، المقاسات، الألوان، التغليف، موضع الشعار، وأي متطلبات أخرى'} /></label>
-              <label>{english ? 'Additional notes (optional)' : 'ملاحظات إضافية (اختياري)'}<textarea maxLength={800} rows={2} value={manufacturingDraft.traderNotes} onChange={(event) => setManufacturingDraft((current) => ({ ...current, traderNotes: event.target.value }))} /></label>
-              <button className="trader-submit-order" type="submit" disabled={saving}>{saving ? <LoaderCircle size={14} className="loading-spin" /> : <Sparkles size={14} />}{english ? 'Submit manufacturing request' : 'إرسال طلب التصنيع'}</button>
-            </form>
 
             <div className="trader-manufacturing-history">
               <h3>{english ? 'Your manufacturing requests' : 'طلبات التصنيع الخاصة بك'}</h3>
               {manufacturingRequests.length ? manufacturingRequests.map((request) => (
                 <article className="trader-manufacturing-card" key={request.id}>
                   <header><div><strong>{request.productName}</strong><small>{request.requestNumber} · {request.quantity.toLocaleString(english ? 'en-US' : 'ar-IQ')} {english ? 'pcs' : 'قطعة'}</small></div><span className={`manufacturing-status status-${request.status}`}>{manufacturingStatusLabel(request.status)}</span></header>
-                  <p>{request.productType} · {request.brandName}{request.brandMode === 'private_brand' ? (english ? ' · Private brand' : ' · علامة خاصة') : ''}</p>
+                  <p>{request.factoryName ? `${request.factoryName} · ` : ''}{request.productType} · {request.brandName}{request.brandMode === 'private_brand' ? (english ? ' · Private brand' : ' · علامة خاصة') : ''}</p>
                   <div className="trader-manufacturing-specifications">{request.specifications}</div>
                   {request.quoteTotal !== null && <div className="trader-manufacturing-quote">
                     <strong>{formatMoney(request.quoteTotal, english)}</strong>

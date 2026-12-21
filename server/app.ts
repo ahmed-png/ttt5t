@@ -28,6 +28,8 @@ import {
   addProductVariant,
   adjustInventory,
   createProduct,
+  createFactory,
+  createFactoryQuoteRequest,
   getAdminOrder,
   getProductMedia,
   getTraderBySession,
@@ -44,6 +46,7 @@ import {
   listStaffNotifications,
   listStaff,
   listProducts,
+  listFactories,
   listAdminOrders,
   listAllManufacturingRequests,
   listTraderCart,
@@ -64,6 +67,7 @@ import {
   updateManufacturingRequest,
   updateOrderPaymentTerms,
   updateProduct,
+  updateFactory,
   updateStaff,
   updateRole,
   verifyPassword,
@@ -454,11 +458,13 @@ const productVariantSchema = z.object({
 })
 
 const productSchema = z.object({
+  factoryId: z.string().uuid().nullable().default(null),
   name: z.string().trim().min(2).max(120),
   category: z.string().trim().min(2).max(80),
   description: z.string().trim().max(800).default(''),
   customsDetails: z.string().trim().max(300).default(''),
   customsFeePerUnit: z.number().int().min(0).max(1_000_000_000).default(0),
+  shippingFeePerUnit: z.number().int().min(0).max(1_000_000_000).default(0),
   wholesalePrice: z.number().int().min(1).max(1_000_000_000),
   minimumOrderQuantity: z.number().int().min(1).max(1_000_000),
   variants: z.array(productVariantSchema).min(1).max(100).refine(
@@ -476,6 +482,19 @@ const inventoryAdjustmentSchema = z.object({
   variantId: z.string().min(1).max(36),
   delta: z.number().int().min(-10_000_000).max(10_000_000).refine((delta) => delta !== 0),
   reason: z.string().trim().min(2).max(160),
+})
+
+const factorySchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  location: z.string().trim().max(200).default(''),
+  description: z.string().trim().max(1000).default(''),
+  specialties: z.string().trim().max(500).default(''),
+  active: z.boolean().default(true),
+})
+
+const factoryQuoteSchema = z.object({
+  productId: z.string().uuid(),
+  quantity: z.number().int().min(1).max(10_000_000),
 })
 
 const roleSchema = z.object({
@@ -596,10 +615,14 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
     const canViewCustomsFees = hasPermission(user, 'finance.view')
       || hasPermission(user, 'finance.manage')
       || hasPermission(user, 'products.manage')
+    const canViewShippingFees = hasPermission(user, 'finance.view')
+      || hasPermission(user, 'finance.manage')
+      || hasPermission(user, 'products.manage')
     return listProducts(db).map((product) => ({
       ...product,
       wholesalePrice: canViewPrices ? product.wholesalePrice : null,
       customsFeePerUnit: canViewCustomsFees ? product.customsFeePerUnit : null,
+      shippingFeePerUnit: canViewShippingFees ? product.shippingFeePerUnit : null,
       totalStock: canViewStock ? product.totalStock : null,
       variants: product.variants.map((variant) => ({
         ...variant,
@@ -882,6 +905,43 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
 
   app.get('/api/trader-auth/catalog', requireTraderAuth, (_req, res) => {
     res.json({ products: listTraderCatalog(db) })
+  })
+
+  app.get('/api/trader-auth/factories', requireTraderAuth, (_req, res) => {
+    res.json({ factories: listFactories(db, true) })
+  })
+
+  app.post('/api/trader-auth/factories/:factoryId/quotes', requireTraderAuth, (req, res, next) => {
+    const parsed = factoryQuoteSchema.safeParse(req.body)
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error)
+      return
+    }
+    const factoryId = Array.isArray(req.params.factoryId) ? req.params.factoryId[0] : req.params.factoryId
+    if (!factoryId) {
+      res.status(400).json({ error: 'FACTORY_ID_REQUIRED', message: 'معرّف المصنع غير صالح.' })
+      return
+    }
+    try {
+      const request = createFactoryQuoteRequest(
+        db,
+        (req as RequestWithTrader).trader!,
+        factoryId,
+        parsed.data.productId,
+        parsed.data.quantity,
+      )
+      res.status(201).json({ request })
+    } catch (error) {
+      if (error instanceof Error && error.message === 'FACTORY_OFFERING_NOT_FOUND') {
+        res.status(404).json({ error: error.message, message: 'عرض المصنع غير متاح.' })
+        return
+      }
+      if (error instanceof Error && error.message === 'MINIMUM_ORDER_NOT_MET') {
+        res.status(400).json({ error: error.message, message: 'الكمية أقل من الحد الأدنى لهذا المنتج.' })
+        return
+      }
+      next(error)
+    }
   })
 
   app.get('/api/trader-auth/catalog/:productId/media/:mediaId', requireTraderAuth, (req, res) => {
@@ -1250,6 +1310,7 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
         unitPrice: canViewFinance ? item.unitPrice : null,
         lineTotal: canViewFinance ? item.lineTotal : null,
         customsFeePerUnit: canViewFinance ? item.customsFeePerUnit : null,
+        shippingFeePerUnit: canViewFinance ? item.shippingFeePerUnit : null,
         customsTotal: canViewFinance ? item.customsTotal : null,
       })),
     }))
@@ -1502,6 +1563,43 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
     res.json({ products: listProductsForUser(user) })
   })
 
+  app.get('/api/factories', requireAuth, requireAnyPermission('manufacturing.view', 'manufacturing.manage'), (_req, res) => {
+    res.json({ factories: listFactories(db) })
+  })
+
+  app.post('/api/factories', requireAuth, requirePermission('manufacturing.manage'), (req, res) => {
+    const parsed = factorySchema.safeParse(req.body)
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error)
+      return
+    }
+    const factoryId = createFactory(db, (req as RequestWithUser).user!.id, parsed.data)
+    res.status(201).json({ factory: listFactories(db).find(({ id }) => id === factoryId) })
+  })
+
+  app.patch('/api/factories/:factoryId', requireAuth, requirePermission('manufacturing.manage'), (req, res, next) => {
+    const parsed = factorySchema.safeParse(req.body)
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error)
+      return
+    }
+    const factoryId = Array.isArray(req.params.factoryId) ? req.params.factoryId[0] : req.params.factoryId
+    if (!factoryId) {
+      res.status(400).json({ error: 'FACTORY_ID_REQUIRED', message: 'معرّف المصنع غير صالح.' })
+      return
+    }
+    try {
+      updateFactory(db, (req as RequestWithUser).user!.id, factoryId, parsed.data)
+      res.json({ factory: listFactories(db).find(({ id }) => id === factoryId) })
+    } catch (error) {
+      if (error instanceof Error && error.message === 'FACTORY_NOT_FOUND') {
+        res.status(404).json({ error: error.message, message: 'المصنع غير موجود.' })
+        return
+      }
+      next(error)
+    }
+  })
+
   app.get('/api/products/:productId/media/:mediaId', requireAuth, requireAnyPermission(
     'products.view',
     'products.manage',
@@ -1530,6 +1628,10 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
     const media = parseProductMediaFiles(req, res)
     if (!media) return
     const user = (req as RequestWithUser).user!
+    if (parsed.data.factoryId && !hasPermission(user, 'manufacturing.manage')) {
+      res.status(403).json({ error: 'FACTORY_PERMISSION_REQUIRED', message: 'لا تملك صلاحية ربط المنتج بمصنع.' })
+      return
+    }
     if (parsed.data.variants.some(({ stock }) => stock > 0) && !hasPermission(user, 'inventory.manage')) {
       res.status(403).json({ error: 'INVENTORY_PERMISSION_REQUIRED', message: 'لا تملك صلاحية إدخال رصيد افتتاحي للمخزون.' })
       return
@@ -1571,10 +1673,15 @@ export function createApp(db: DatabaseInstance, config: AppConfig = {}) {
       res.status(400).json({ error: 'PRODUCT_ID_REQUIRED', message: 'معرّف المنتج غير صالح.' })
       return
     }
+    const user = (req as RequestWithUser).user!
+    if (parsed.data.factoryId && !hasPermission(user, 'manufacturing.manage')) {
+      res.status(403).json({ error: 'FACTORY_PERMISSION_REQUIRED', message: 'لا تملك صلاحية ربط المنتج بمصنع.' })
+      return
+    }
     try {
-      updateProduct(db, (req as RequestWithUser).user!.id, productId, { ...parsed.data, media })
+      updateProduct(db, user.id, productId, { ...parsed.data, media })
       res.json({
-        product: listProductsForUser((req as RequestWithUser).user!).find(({ id }) => id === productId),
+        product: listProductsForUser(user).find(({ id }) => id === productId),
       })
     } catch (error) {
       if (error instanceof Error && error.message === 'PRODUCT_NOT_FOUND') {
