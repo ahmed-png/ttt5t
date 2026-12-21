@@ -1995,13 +1995,13 @@ function SectionPlaceholder({
 }
 
 function App() {
-  const Gate = import.meta.env.VITE_DEMO_MODE === 'true' ? DemoAuthGate : AuthGate
+  if (import.meta.env.VITE_DEMO_MODE === 'true') return <DemoAuthGate />
   return (
-    <Gate>
+    <AuthGate>
       {({ user, logout, updateUser }) => (
         <DashboardApp user={user} onLogout={logout} onUserUpdated={updateUser} />
       )}
-    </Gate>
+    </AuthGate>
   )
 }
 

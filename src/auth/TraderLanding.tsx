@@ -23,6 +23,7 @@ import {
   Truck,
 } from 'lucide-react'
 import type { TraderProfile } from './AuthGate'
+import { getDemoBusinessPhotoUrl } from '../demo/commerce'
 import { apiRequest, downloadFile } from '../lib/api'
 import TraderSupport from './TraderSupport'
 import './AuthGate.css'
@@ -162,6 +163,12 @@ function formatMoney(value: number, english: boolean) {
 
 function amountForPercent(amount: number, percentage: number) {
   return Number((BigInt(amount) * BigInt(percentage) + 50n) / 100n)
+}
+
+function businessPhotoUrl() {
+  return import.meta.env.VITE_DEMO_MODE === 'true'
+    ? getDemoBusinessPhotoUrl()
+    : '/api/trader-auth/business-photo'
 }
 
 export default function TraderLanding({ trader, onLogout, onProfileUpdated }: TraderLandingProps) {
@@ -552,7 +559,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
           <article className="trader-profile-photo">
             <span><Store size={15} />{english ? 'Storefront photo' : 'صورة واجهة المنشأة'}</span>
             {trader.hasBusinessPhoto
-              ? <img src="/api/trader-auth/business-photo" alt={english ? 'Your business storefront' : 'واجهة منشأتك'} />
+              ? <img src={businessPhotoUrl()} alt={english ? 'Your business storefront' : 'واجهة منشأتك'} />
               : <strong>{english ? 'Photo required' : 'الصورة مطلوبة'}</strong>}
           </article>
         </div>
@@ -713,7 +720,7 @@ export default function TraderLanding({ trader, onLogout, onProfileUpdated }: Tr
                   {order.deliveryMethod === 'trader_company' && order.deliveryAddress && <div className="trader-order-business-location"><Building2 size={14} /><span>{order.deliveryAddress}</span></div>}
                   {(order.carrier || order.trackingNumber) && <div className="trader-order-business-location"><Truck size={14} /><span>{[order.carrier, order.trackingNumber && `${english ? 'Tracking' : 'التتبع'}: ${order.trackingNumber}`].filter(Boolean).join(' · ')}</span></div>}
                   {order.businessLocation && <div className="trader-order-business-location"><Building2 size={14} /><span>{order.businessLocation}</span></div>}
-                  {order.hasBusinessPhoto && <img className="trader-order-business-photo" src="/api/trader-auth/business-photo" alt={english ? 'Your registered business storefront' : 'واجهة منشأتك المسجلة'} />}
+                  {order.hasBusinessPhoto && <img className="trader-order-business-photo" src={businessPhotoUrl()} alt={english ? 'Your registered business storefront' : 'واجهة منشأتك المسجلة'} />}
                   {order.items.map((item, index) => <div className="trader-order-item" key={`${order.id}-${index}`}><span>{item.productName} · {item.color} · {item.size}{item.customsDetails ? ` · ${item.customsDetails}` : ''}</span><span>{item.quantity} × {formatMoney(item.unitPrice, english)}{item.customsFeePerUnit > 0 ? ` · ${english ? 'Customs' : 'تخليص'} ${formatMoney(item.customsTotal, english)}` : ''}</span><strong>{formatMoney(item.lineTotal + item.customsTotal, english)}</strong></div>)}
                   <div className="trader-order-payment-summary">
                     <div><span>{english ? 'Merchandise subtotal' : 'مجموع البضائع'}</span><strong>{formatMoney(order.subtotal, english)}</strong></div>

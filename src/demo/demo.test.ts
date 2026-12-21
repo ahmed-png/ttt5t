@@ -59,3 +59,88 @@ test('demo product media and invoice are generated locally', async () => {
   const files = unzipSync(getDemoInvoice('demo-order-1'))
   assert.match(strFromU8(files['xl/worksheets/sheet1.xml']), /DJ-2026-1001/)
 })
+
+test('demo trader can shop, submit an order, and use manufacturing and support', () => {
+  const catalog = demoRequest('/api/trader-auth/catalog') as {
+    products: { id: string; minimumOrderQuantity: number; variants: { id: string; stock: number }[] }[]
+  }
+  assert.ok(catalog.products.length >= 5)
+  const product = catalog.products.find(({ minimumOrderQuantity }) => minimumOrderQuantity > 1)!
+  const variant = product.variants.find(({ stock }) => stock >= product.minimumOrderQuantity)!
+  const stockBefore = variant.stock
+  demoRequest(`/api/trader-auth/cart/items/${variant.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ quantity: 1 }),
+  })
+  assert.throws(() => demoRequest('/api/trader-auth/orders', {
+    method: 'POST',
+    body: JSON.stringify({ deliveryMethod: 'company_pickup', deliveryAddress: '' }),
+  }), /Minimum order quantity/)
+  demoRequest(`/api/trader-auth/cart/items/${variant.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ quantity: product.minimumOrderQuantity }),
+  })
+  const submitted = demoRequest('/api/trader-auth/orders', {
+    method: 'POST',
+    body: JSON.stringify({ deliveryMethod: 'trader_company', deliveryAddress: 'بغداد، المنصور، شارع ١٠' }),
+  }) as { order: { id: string; requiresTraderReview: boolean; items: { quantity: number }[] } }
+  assert.notEqual(submitted.order.id, 'demo-order-1')
+  assert.equal(submitted.order.requiresTraderReview, true)
+  assert.equal(submitted.order.items[0].quantity, product.minimumOrderQuantity)
+  assert.deepEqual((demoRequest('/api/trader-auth/cart') as { items: unknown[] }).items, [])
+  const updatedCatalog = demoRequest('/api/trader-auth/catalog') as typeof catalog
+  assert.equal(
+    updatedCatalog.products.find(({ id }) => id === product.id)?.variants.find(({ id }) => id === variant.id)?.stock,
+    stockBefore - product.minimumOrderQuantity,
+  )
+  const order = (demoRequest('/api/trader-auth/orders') as { orders: { id: string }[] }).orders.find(({ id }) => id === submitted.order.id)
+  assert.ok(order)
+  assert.match(strFromU8(unzipSync(getDemoInvoice(submitted.order.id))['xl/worksheets/sheet1.xml']), /DJ-2026-1004/)
+
+  const quotedRequest = (demoRequest('/api/trader-auth/manufacturing/requests') as {
+    requests: { id: string; status: string }[]
+  }).requests.find(({ status }) => status === 'quoted')!
+  const acceptedQuote = demoRequest(`/api/trader-auth/manufacturing/requests/${quotedRequest.id}/decision`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision: 'accept' }),
+  }) as { request: { status: string } }
+  assert.equal(acceptedQuote.request.status, 'accepted')
+
+  const manufacturing = demoRequest('/api/trader-auth/manufacturing/requests', {
+    method: 'POST',
+    body: JSON.stringify({
+      productName: 'مناديل بعلامتي',
+      productType: 'منتجات منزلية',
+      brandMode: 'private_brand',
+      brandName: 'الرافدين',
+      quantity: 500,
+      specifications: 'مناديل ناعمة بثلاث طبقات وتغليف يحمل العلامة التجارية.',
+      traderNotes: '',
+    }),
+  }) as { request: { id: string; status: string } }
+  assert.equal(manufacturing.request.status, 'submitted')
+  const decision = demoRequest(`/api/trader-auth/manufacturing/requests/${manufacturing.request.id}/decision`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision: 'cancel' }),
+  }) as { request: { status: string } }
+  assert.equal(decision.request.status, 'cancelled')
+
+  const ticket = demoRequest('/api/trader-auth/support/tickets', {
+    method: 'POST',
+    body: JSON.stringify({ subject: 'استفسار عن الطلب', message: 'أرغب بمعرفة موعد تجهيز طلبي التجريبي.' }),
+  }) as { ticket: { id: string; messages: { message: string }[] } }
+  assert.equal(ticket.ticket.messages.length, 1)
+  const reply = demoRequest(`/api/trader-auth/support/tickets/${ticket.ticket.id}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ message: 'شكرًا، أود إضافة ملاحظة على الطلب.' }),
+  }) as { ticket: { messages: { message: string }[] } }
+  assert.equal(reply.ticket.messages.length, 2)
+
+  const profile = new FormData()
+  profile.set('businessLocation', 'بغداد، الكرادة')
+  const updatedProfile = demoRequest('/api/trader-auth/business-profile', {
+    method: 'PUT',
+    body: profile,
+  }) as { trader: { businessLocation: string } }
+  assert.equal(updatedProfile.trader.businessLocation, 'بغداد، الكرادة')
+})

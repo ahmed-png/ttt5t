@@ -56,7 +56,7 @@ export async function downloadFile(path: string, fallbackFilename: string): Prom
   let blob: Blob
   let filename = fallbackFilename
   if (import.meta.env.VITE_DEMO_MODE === 'true') {
-    const match = path.match(/^\/api\/orders\/([^/]+)\/invoice\.xlsx$/)
+    const match = path.match(/^\/api\/(?:trader-auth\/)?orders\/([^/]+)\/invoice\.xlsx$/)
     if (!match) throw new Error('تنزيل هذا الملف غير متاح في المعاينة التجريبية.')
     blob = new Blob([new Uint8Array(getDemoInvoice(match[1])).buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -1,4 +1,4 @@
-import { handleCommerceDemo } from './commerce'
+import { handleCommerceDemo, handleTraderCommerceDemo } from './commerce'
 import { handleManagementDemo } from './management'
 import { demoUser, setDemoUser } from './session'
 
@@ -25,6 +25,8 @@ export function demoRequest(path: string, init: RequestInit = {}): unknown {
     throw new Error('لا توجد كلمة مرور للحساب التجريبي، ولا يمكن تغييرها.')
   }
 
+  const traderCommerce = handleTraderCommerceDemo(path, method, body)
+  if (traderCommerce !== undefined) return traderCommerce
   const commerce = handleCommerceDemo(path, method, body)
   if (commerce !== undefined) return commerce
   const management = handleManagementDemo(path, method, body)

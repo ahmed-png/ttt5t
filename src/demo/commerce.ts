@@ -21,8 +21,27 @@ type Order = {
   arrivedInIraqAt: string | null; deliveredAt: string | null; createdAt: string; payments: Payment[]; items: Line[]
 }
 type Notification = { id: string; kind: 'order'; orderId: string; orderNumber: string; manufacturingRequestId: null; titleAr: string; titleEn: string; messageAr: string; messageEn: string; createdAt: string; readAt: string | null }
+type TraderCartLine = {
+  variantId: string; productId: string; productName: string; color: string; size: string
+  unitPrice: number; customsDetails: string; customsFeePerUnit: number
+  minimumOrderQuantity: number; quantity: number; availableStock: number; lineTotal: number
+}
+type TraderManufacturingRequest = {
+  id: string; requestNumber: string; traderName: string; companyName: string
+  productName: string; productType: string; brandMode: 'business_name' | 'private_brand'
+  brandName: string; quantity: number; specifications: string; traderNotes: string
+  status: 'submitted' | 'reviewing' | 'quoted' | 'accepted' | 'in_production' | 'ready' | 'completed' | 'declined' | 'cancelled'
+  quoteTotal: number | null; quoteLeadTimeDays: number | null; quoteNotes: string
+  quotedAt: string | null; acceptedAt: string | null; completedAt: string | null
+  createdAt: string; updatedAt: string
+}
+type TraderSupportTicket = {
+  id: string; ticketNumber: string; subject: string
+  status: 'open' | 'in_progress' | 'resolved'; createdAt: string; updatedAt: string
+  messages: { id: string; authorType: 'trader' | 'staff'; authorName: string; message: string; createdAt: string }[]
+}
 
-let sequence = 0
+let sequence = 1000
 const id = (prefix: string) => `demo-${prefix}-${++sequence}`
 const now = () => new Date().toISOString()
 const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString()
@@ -33,6 +52,8 @@ const products: Product[] = [
   { id: 'demo-product-1', name: 'قميص قطني كلاسيكي', category: 'ملابس رجالية', description: 'قميص قطني مناسب للبيع بالجملة', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 500, wholesalePrice: 12500, minimumOrderQuantity: 12, createdAt: day(25), media: [], variants: [{ id: 'demo-variant-1', color: 'أبيض', size: 'M', stock: 180 }, { id: 'demo-variant-2', color: 'أسود', size: 'L', stock: 75 }] },
   { id: 'demo-product-2', name: 'حقيبة ظهر عملية', category: 'حقائب', description: 'حقيبة يومية متينة', customsDetails: 'رسوم تخليص', customsFeePerUnit: 750, wholesalePrice: 19000, minimumOrderQuantity: 6, createdAt: day(18), media: [], variants: [{ id: 'demo-variant-3', color: 'كحلي', size: 'موحد', stock: 48 }, { id: 'demo-variant-4', color: 'رمادي', size: 'موحد', stock: 8 }] },
   { id: 'demo-product-3', name: 'طقم مناشف قطنية', category: 'مستلزمات منزلية', description: 'طقم ناعم للاستخدام اليومي', customsDetails: '', customsFeePerUnit: 300, wholesalePrice: 9000, minimumOrderQuantity: 10, createdAt: day(10), media: [], variants: [{ id: 'demo-variant-5', color: 'بيج', size: 'متوسط', stock: 120 }] },
+  { id: 'demo-product-4', name: 'حذاء رياضي يومي', category: 'أحذية', description: 'حذاء خفيف للاستخدام اليومي بخيارات مقاسات متعددة', customsDetails: 'رسوم التخليص لكل زوج', customsFeePerUnit: 1000, wholesalePrice: 24500, minimumOrderQuantity: 8, createdAt: day(6), media: [], variants: [{ id: 'demo-variant-6', color: 'أبيض', size: '42', stock: 32 }, { id: 'demo-variant-7', color: 'أسود', size: '43', stock: 26 }] },
+  { id: 'demo-product-5', name: 'مصباح مكتبي LED', category: 'إلكترونيات', description: 'مصباح مكتبي قابل للتعديل مع منفذ USB', customsDetails: 'رسوم التخليص لكل قطعة', customsFeePerUnit: 1250, wholesalePrice: 16000, minimumOrderQuantity: 4, createdAt: day(2), media: [], variants: [{ id: 'demo-variant-8', color: 'أبيض', size: 'موحد', stock: 54 }, { id: 'demo-variant-9', color: 'أسود', size: 'موحد', stock: 39 }] },
 ]
 const line = (p: Product, variant: Variant, quantity: number): Line => ({ productName: p.name, color: variant.color, size: variant.size, customsDetails: p.customsDetails, customsFeePerUnit: p.customsFeePerUnit, customsTotal: p.customsFeePerUnit * quantity, unitPrice: p.wholesalePrice, quantity, lineTotal: p.wholesalePrice * quantity })
 const orders: Order[] = [
@@ -41,6 +62,47 @@ const orders: Order[] = [
   { id: 'demo-order-3', orderNumber: 'DJ-2026-1003', traderName: 'عمر كريم', companyName: 'متاجر دجلة', traderId: 'demo-trader-3', email: 'omar@example.test', businessLocation: 'أربيل', hasBusinessPhoto: false, requiresTraderReview: false, status: 'processing', deliveryMethod: 'trader_company', deliveryStatus: 'in_transit', deliveryAddress: 'أربيل، شارع تجاري', carrier: 'شركة النقل', trackingNumber: 'DEMO-1432', deliveryNotes: '', shippingCost: 10000, deferredPercent: 30, shippedAt: day(8), readyForPickupAt: null, arrivedInIraqAt: null, deliveredAt: null, createdAt: day(12), payments: [{ id: 'demo-payment-1', stage: 'upfront', amount: 163800, method: 'bank_transfer', reference: 'DEMO-001', receivedAt: day(10) }], items: [line(products[0], products[0].variants[1], 18)] },
 ]
 const notifications: Notification[] = [{ id: 'demo-notification-1', kind: 'order', orderId: orders[0].id, orderNumber: orders[0].orderNumber, manufacturingRequestId: null, titleAr: 'طلب أول من تاجر جديد', titleEn: 'First order from a new trader', messageAr: `الطلب ${orders[0].orderNumber} بانتظار مراجعة التاجر.`, messageEn: `Order ${orders[0].orderNumber} is awaiting trader review.`, createdAt: day(1), readAt: null }]
+const traderCart: TraderCartLine[] = []
+const traderManufacturingRequests: TraderManufacturingRequest[] = [{
+  id: 'demo-manufacturing-quote-1',
+  requestNumber: 'MFG-1004',
+  traderName: 'أحمد علي',
+  companyName: 'شركة الرافدين',
+  productName: 'أكياس تسوق بعلامة الرافدين',
+  productType: 'تغليف',
+  brandMode: 'private_brand',
+  brandName: 'الرافدين',
+  quantity: 1000,
+  specifications: 'أكياس متينة قابلة لإعادة الاستخدام مع شعار المتجر.',
+  traderNotes: '',
+  status: 'quoted',
+  quoteTotal: 850000,
+  quoteLeadTimeDays: 14,
+  quoteNotes: 'يشمل الطباعة والتغليف.',
+  quotedAt: day(1),
+  acceptedAt: null,
+  completedAt: null,
+  createdAt: day(3),
+  updatedAt: day(1),
+}]
+const traderSupportTickets: TraderSupportTicket[] = [{
+  id: 'demo-support-ticket-1',
+  ticketNumber: 'SUP-1003',
+  subject: 'استفسار عن التوصيل',
+  status: 'open',
+  createdAt: day(1),
+  updatedAt: day(1),
+  messages: [{
+    id: 'demo-support-message-1',
+    authorType: 'trader',
+    authorName: 'أحمد علي',
+    message: 'أرغب بمعرفة موعد وصول الطلب إلى بغداد.',
+    createdAt: day(1),
+  }],
+}]
+let traderBusinessPhoto: Blob | undefined
+let traderBusinessPhotoUrl: string | undefined
+let traderOrderSequence = 1004
 
 function object(input: unknown): Record<string, unknown> {
   if (typeof input === 'string') {
@@ -161,6 +223,253 @@ export function getDemoProductMediaUrl(productId: string, mediaId: string): stri
 
 export function getDemoInvoice(orderId: string): Uint8Array {
   return createOrderInvoiceXlsx(orderView(orderById(orderId)))
+}
+
+export function getDemoBusinessPhotoUrl(): string {
+  if (traderBusinessPhoto) {
+    traderBusinessPhotoUrl ??= URL.createObjectURL(traderBusinessPhoto)
+    return traderBusinessPhotoUrl
+  }
+  return 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"%3E%3Crect width="320" height="180" fill="%23202d27"/%3E%3Cpath d="M55 145V75l105-48 105 48v70h-72v-48h-66v48z" fill="%2387ddb7"/%3E%3C/svg%3E'
+}
+
+function traderCartView(): TraderCartLine[] {
+  return clone(traderCart)
+}
+
+function traderOrderViews() {
+  return orders.filter(({ traderId }) => traderId === 'demo-trader-1').map(orderView)
+}
+
+function traderManufacturingRequest(body: unknown): TraderManufacturingRequest {
+  const input = object(body)
+  const brandMode = text(input.brandMode, 'brandMode', 1, 30)
+  if (brandMode !== 'business_name' && brandMode !== 'private_brand') throw new Error('Invalid brandMode')
+  const createdAt = now()
+  return {
+    id: id('manufacturing'),
+    requestNumber: `MFG-${String(traderManufacturingRequests.length + 1004).padStart(4, '0')}`,
+    traderName: 'أحمد علي',
+    companyName: 'شركة الرافدين',
+    productName: text(input.productName, 'productName', 2, 120),
+    productType: text(input.productType, 'productType', 2, 80),
+    brandMode,
+    brandName: brandMode === 'business_name' ? 'شركة الرافدين' : text(input.brandName, 'brandName', 2, 120),
+    quantity: integer(input.quantity, 'quantity', 1, 10_000_000),
+    specifications: text(input.specifications, 'specifications', 10, 1000),
+    traderNotes: text(input.traderNotes, 'traderNotes', 0, 800, ''),
+    status: 'submitted',
+    quoteTotal: null,
+    quoteLeadTimeDays: null,
+    quoteNotes: '',
+    quotedAt: null,
+    acceptedAt: null,
+    completedAt: null,
+    createdAt,
+    updatedAt: createdAt,
+  }
+}
+
+function traderTicketView(ticket: TraderSupportTicket): TraderSupportTicket {
+  return clone(ticket)
+}
+
+export function handleTraderCommerceDemo(path: string, method: string, body: unknown): unknown {
+  const verb = method.toUpperCase()
+  const pathname = path.split('?')[0]
+
+  if (pathname === '/api/trader-auth/me' && verb === 'GET') {
+    return { trader: demoTraderProfile() }
+  }
+  if (pathname === '/api/trader-auth/catalog' && verb === 'GET') {
+    return { products: products.map(productView) }
+  }
+  if (pathname === '/api/trader-auth/cart' && verb === 'GET') {
+    return { items: traderCartView() }
+  }
+  const cartMatch = pathname.match(/^\/api\/trader-auth\/cart\/items\/([^/]+)$/)
+  if (cartMatch && (verb === 'PUT' || verb === 'DELETE')) {
+    const variantId = cartMatch[1]
+    const index = traderCart.findIndex((item) => item.variantId === variantId)
+    if (verb === 'DELETE') {
+      if (index >= 0) traderCart.splice(index, 1)
+      return { items: traderCartView() }
+    }
+    const quantity = integer(object(body).quantity, 'quantity', 1, 10_000_000)
+    const product = products.find(({ variants }) => variants.some((variant) => variant.id === variantId))
+    const variant = product?.variants.find(({ id: variantKey }) => variantKey === variantId)
+    if (!product || !variant) throw new Error('Product variant not found')
+    if (quantity > variant.stock) throw new Error('Requested quantity exceeds available stock')
+    const line: TraderCartLine = {
+      variantId,
+      productId: product.id,
+      productName: product.name,
+      color: variant.color,
+      size: variant.size,
+      unitPrice: product.wholesalePrice,
+      customsDetails: product.customsDetails,
+      customsFeePerUnit: product.customsFeePerUnit,
+      minimumOrderQuantity: product.minimumOrderQuantity,
+      quantity,
+      availableStock: variant.stock,
+      lineTotal: product.wholesalePrice * quantity,
+    }
+    if (index < 0) traderCart.push(line)
+    else traderCart[index] = line
+    return { items: traderCartView() }
+  }
+  if (pathname === '/api/trader-auth/orders' && verb === 'GET') {
+    return { orders: traderOrderViews() }
+  }
+  if (pathname === '/api/trader-auth/orders' && verb === 'POST') {
+    if (!traderCart.length) throw new Error('Add products to your cart first')
+    const input = object(body)
+    const deliveryMethod = text(input.deliveryMethod, 'deliveryMethod', 1, 30)
+    if (deliveryMethod !== 'company_pickup' && deliveryMethod !== 'trader_company') throw new Error('Invalid delivery method')
+    const deliveryAddress = deliveryMethod === 'trader_company'
+      ? text(input.deliveryAddress, 'deliveryAddress', 5, 300)
+      : ''
+    const productTotals = new Map<string, number>()
+    for (const item of traderCart) productTotals.set(item.productId, (productTotals.get(item.productId) ?? 0) + item.quantity)
+    for (const [productId, quantity] of productTotals) {
+      if (quantity < productById(productId).minimumOrderQuantity) throw new Error('Minimum order quantity not met')
+    }
+    for (const item of traderCart) {
+      const variant = productById(item.productId).variants.find(({ id: variantId }) => variantId === item.variantId)
+      if (!variant || item.quantity > variant.stock) throw new Error('Insufficient stock')
+    }
+    const items = traderCart.map((item) => line(
+      productById(item.productId),
+      productById(item.productId).variants.find(({ id: variantId }) => variantId === item.variantId)!,
+      item.quantity,
+    ))
+    for (const item of traderCart) {
+      const variant = productById(item.productId).variants.find(({ id: variantId }) => variantId === item.variantId)!
+      variant.stock -= item.quantity
+    }
+    const order: Order = {
+      id: id('trader-order'),
+      orderNumber: `DJ-2026-${traderOrderSequence++}`,
+      traderName: 'أحمد علي',
+      companyName: 'شركة الرافدين',
+      traderId: 'demo-trader-1',
+      email: 'ahmed@example.test',
+      businessLocation: 'بغداد، المنصور',
+      hasBusinessPhoto: false,
+      requiresTraderReview: true,
+      status: 'submitted',
+      deliveryMethod,
+      deliveryStatus: 'pending',
+      deliveryAddress,
+      carrier: '',
+      trackingNumber: '',
+      deliveryNotes: '',
+      shippingCost: deliveryMethod === 'trader_company' ? 15000 : 0,
+      deferredPercent: 30,
+      shippedAt: null,
+      readyForPickupAt: null,
+      arrivedInIraqAt: null,
+      deliveredAt: null,
+      createdAt: now(),
+      payments: [],
+      items,
+    }
+    orders.unshift(order)
+    traderCart.splice(0, traderCart.length)
+    notify(order, 'طلب تجريبي جديد من تاجر', 'New demo trader order')
+    return { order: orderView(order) }
+  }
+  if (pathname === '/api/trader-auth/manufacturing/requests' && verb === 'GET') {
+    return { requests: clone(traderManufacturingRequests) }
+  }
+  if (pathname === '/api/trader-auth/manufacturing/requests' && verb === 'POST') {
+    const request = traderManufacturingRequest(body)
+    traderManufacturingRequests.unshift(request)
+    return { request: clone(request) }
+  }
+  const manufacturingMatch = pathname.match(/^\/api\/trader-auth\/manufacturing\/requests\/([^/]+)\/decision$/)
+  if (manufacturingMatch && verb === 'PATCH') {
+    const request = traderManufacturingRequests.find(({ id: requestId }) => requestId === manufacturingMatch[1])
+    if (!request) throw new Error('Manufacturing request not found')
+    const decision = text(object(body).decision, 'decision', 1, 20)
+    if (decision === 'cancel' && ['submitted', 'reviewing'].includes(request.status)) request.status = 'cancelled'
+    else if (decision === 'accept' && request.status === 'quoted') {
+      request.status = 'accepted'
+      request.acceptedAt = now()
+    } else if (decision === 'decline' && request.status === 'quoted') request.status = 'declined'
+    else throw new Error('This manufacturing decision is not allowed')
+    request.updatedAt = now()
+    return { request: clone(request) }
+  }
+  if (pathname === '/api/trader-auth/support/tickets' && verb === 'GET') {
+    return { tickets: traderSupportTickets.map(traderTicketView) }
+  }
+  if (pathname === '/api/trader-auth/support/tickets' && verb === 'POST') {
+    const input = object(body)
+    const createdAt = now()
+    const ticket: TraderSupportTicket = {
+      id: id('ticket'),
+      ticketNumber: `SUP-${String(traderSupportTickets.length + 1003).padStart(4, '0')}`,
+      subject: text(input.subject, 'subject', 3, 120),
+      status: 'open',
+      createdAt,
+      updatedAt: createdAt,
+      messages: [{ id: id('message'), authorType: 'trader', authorName: 'أحمد علي', message: text(input.message, 'message', 10, 2000), createdAt }],
+    }
+    traderSupportTickets.unshift(ticket)
+    return { ticket: traderTicketView(ticket) }
+  }
+  const ticketMatch = pathname.match(/^\/api\/trader-auth\/support\/tickets\/([^/]+)\/messages$/)
+  if (ticketMatch && verb === 'POST') {
+    const ticket = traderSupportTickets.find(({ id: ticketId }) => ticketId === ticketMatch[1])
+    if (!ticket) throw new Error('Support ticket not found')
+    if (ticket.status === 'resolved') throw new Error('This support ticket is resolved')
+    const createdAt = now()
+    ticket.messages.push({
+      id: id('message'),
+      authorType: 'trader',
+      authorName: 'أحمد علي',
+      message: text(object(body).message, 'message', 1, 2000),
+      createdAt,
+    })
+    ticket.updatedAt = createdAt
+    return { ticket: traderTicketView(ticket) }
+  }
+  if (pathname === '/api/trader-auth/business-profile' && verb === 'PUT') {
+    if (!(body instanceof FormData)) throw new Error('Invalid business profile')
+    const businessLocation = text(body.get('businessLocation'), 'businessLocation', 5, 300)
+    const photo = body.get('businessPhoto')
+    if (photo !== null && !(photo instanceof Blob)) throw new Error('Invalid business photo')
+    if (photo instanceof Blob) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) || photo.size > 5 * 1024 * 1024) throw new Error('Invalid business photo')
+      if (traderBusinessPhotoUrl) URL.revokeObjectURL(traderBusinessPhotoUrl)
+      traderBusinessPhoto = photo
+      traderBusinessPhotoUrl = undefined
+    }
+    return {
+      trader: {
+        ...demoTraderProfile(),
+        businessLocation,
+        hasBusinessPhoto: Boolean(traderBusinessPhoto) || demoTraderProfile().hasBusinessPhoto,
+      },
+    }
+  }
+  return undefined
+}
+
+function demoTraderProfile() {
+  return {
+    id: 'demo-trader-1',
+    fullName: 'أحمد علي',
+    email: 'ahmed@example.test',
+    phone: '07701234567',
+    companyName: 'شركة الرافدين',
+    businessLocation: 'بغداد، المنصور',
+    hasBusinessPhoto: true,
+    deferredPercent: 30,
+    reviewStatus: 'pending' as const,
+    createdAt: day(8),
+  }
 }
 
 export function handleCommerceDemo(path: string, method: string, body: unknown): unknown {
